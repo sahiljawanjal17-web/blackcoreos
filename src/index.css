@@ -1,0 +1,207 @@
+@import "tailwindcss";
+@import "devicon/devicon.min.css";
+
+@theme {
+  --color-bg-deep: #050816;
+  --color-bg-panel: #0b1220;
+  --color-neon: #00bfff;
+  --color-cyan: #7de3ff;
+  --color-danger: #ff3b5c;
+  --font-sans: "Segoe UI", system-ui, -apple-system, sans-serif;
+}
+
+* {
+  box-sizing: border-box;
+}
+
+html {
+  scroll-behavior: smooth;
+}
+
+:root {
+  --neon-primary: #00bfff;
+  --neon-secondary: #7de3ff;
+  --neon-accent: #aa3bff;
+  --glass-blur: 12px;
+  --anim-speed: 1;
+}
+
+body {
+  margin: 0;
+  min-height: 100vh;
+  font-family: var(--font-sans);
+  background: #050816;
+  color: #e8f4ff;
+  -webkit-font-smoothing: antialiased;
+}
+
+.reduce-motion *,
+.reduce-motion *::before,
+.reduce-motion *::after {
+  animation-duration: 0.01ms !important;
+  transition-duration: 0.01ms !important;
+}
+
+#root {
+  min-height: 100vh;
+}
+
+@keyframes border-shimmer {
+  0%,
+  100% {
+    border-color: rgba(0, 191, 255, 0.25);
+    box-shadow: 0 0 12px rgba(0, 191, 255, 0.15);
+  }
+  50% {
+    border-color: rgba(0, 207, 255, 0.55);
+    box-shadow: 0 0 22px rgba(0, 191, 255, 0.35);
+  }
+}
+
+@keyframes glow-pulse {
+  0%,
+  100% {
+    opacity: 0.6;
+  }
+  50% {
+    opacity: 1;
+  }
+}
+
+.neon-card {
+  background: rgba(10, 15, 30, 0.92);
+  border: 1px solid rgba(0, 170, 255, 0.22);
+  box-shadow:
+    0 0 10px rgba(0, 191, 255, 0.12),
+    inset 0 1px 0 rgba(255, 255, 255, 0.04);
+  backdrop-filter: blur(12px);
+}
+
+.neon-card:hover {
+  border-color: rgba(0, 207, 255, 0.45);
+  box-shadow:
+    0 0 24px rgba(0, 191, 255, 0.28),
+    0 8px 32px rgba(0, 0, 0, 0.4);
+}
+
+.glass-panel {
+  background: rgba(10, 15, 30, 0.82);
+  backdrop-filter: blur(14px);
+  border: 1px solid rgba(0, 170, 255, 0.28);
+  box-shadow: 0 0 20px rgba(0, 191, 255, 0.15);
+}
+
+.devicon-icon {
+  font-size: 2.25rem;
+  line-height: 1;
+  display: inline-block;
+}
+
+::-webkit-scrollbar {
+  width: 8px;
+  height: 8px;
+}
+
+::-webkit-scrollbar-track {
+  background: #0b1220;
+}
+
+::-webkit-scrollbar-thumb {
+  background: rgba(0, 191, 255, 0.35);
+  border-radius: 4px;
+}
+
+/* Settings effect engine — live theme classes */
+html {
+  background: var(--dashboard-bg, #050816);
+  font-family: var(--font-family, "Segoe UI", system-ui, sans-serif);
+  font-size: var(--font-size, 16px);
+}
+
+html.compact-mode .neon-card,
+html.compact-mode .glass-panel {
+  padding: 0.75rem;
+}
+
+html[data-density="compact"] main {
+  padding-left: calc(var(--sidebar-width, 220px) - 24px);
+}
+
+html.performance-mode .neon-card,
+html.performance-mode .glass-panel {
+  backdrop-filter: blur(4px) !important;
+  box-shadow: none !important;
+}
+
+html.performance-mode .neon-card:hover {
+  box-shadow: 0 0 8px rgba(0, 191, 255, 0.15) !important;
+}
+
+.neon-card {
+  background: color-mix(in srgb, var(--card-bg, #0a0f1e) calc(var(--glass-alpha, 0.82) * 100%), transparent);
+  border-radius: var(--border-radius, 16px);
+  border-color: rgba(0, 191, 255, calc(var(--border-glow, 0.35) * var(--hover-intensity, 1)));
+  backdrop-filter: blur(var(--glass-blur, 12px));
+  transition-duration: calc(0.3s * var(--transition-speed, 1));
+}
+
+.neon-card:hover {
+  box-shadow: 0 0 calc(24px * var(--shadow-intensity, 1) * var(--appearance-hover-intensity, 1))
+    color-mix(in srgb, var(--neon-primary) 40%, transparent);
+}
+
+.glass-panel {
+  background: color-mix(in srgb, var(--card-bg, #0a0f1e) calc(var(--glass-alpha, 0.82) * 100%), transparent);
+  border-radius: var(--border-radius, 16px);
+  backdrop-filter: blur(var(--glass-blur, 12px));
+}
+
+html.animations-off * {
+  animation: none !important;
+}
+
+html.accessibility-mode {
+  outline-offset: 2px;
+}
+
+html.accessibility-mode button:focus-visible,
+html.accessibility-mode input:focus-visible {
+  outline: 2px solid var(--neon-primary);
+}
+
+html.compact-workspace .workspace-table-compact td {
+  padding-top: 0.35rem;
+  padding-bottom: 0.35rem;
+}
+
+html .workspace-table-relaxed td {
+  padding-top: 1rem;
+  padding-bottom: 1rem;
+}
+
+.app-booting {
+  opacity: 0;
+  filter: blur(12px);
+  transition: opacity 0.8s ease, filter 0.8s ease;
+}
+
+.app-booted {
+  opacity: 1;
+  filter: blur(0);
+}
+
+html.private-mode::after {
+  content: "";
+  position: fixed;
+  inset: 0;
+  pointer-events: none;
+  box-shadow: inset 0 0 80px rgba(170, 59, 255, 0.08);
+  z-index: 9999;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  html.reduce-motion * {
+    animation-duration: 0.01ms !important;
+    transition-duration: 0.01ms !important;
+  }
+}
