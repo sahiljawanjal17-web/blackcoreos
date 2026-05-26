@@ -103,12 +103,12 @@ export const settingsSections = [
 export const PROTECTED_SECTIONS = ["security", "danger"];
 
 export const settingsSearchIndex = [
-  { section: "general", label: "General", keywords: ["language", "timezone", "date", "animation", "compact", "performance", "motion", "keyboard", "accessibility", "density", "scroll", "hover", "cursor", "startup"] },
-  { section: "appearance", label: "Appearance", keywords: ["theme", "color", "neon", "glow", "blur", "glass", "font", "typography", "border", "shadow", "gradient", "preview", "sidebar", "background", "rounded"] },
+  { section: "general", label: "General", keywords: ["language", "timezone", "date", "animation", "compact", "performance", "motion", "keyboard", "accessibility", "density", "scroll", "hover", "cursor", "startup", "cinematic", "command", "palette", "contrast"] },
+  { section: "appearance", label: "Appearance", keywords: ["theme", "color", "neon", "glow", "blur", "glass", "font", "typography", "border", "shadow", "gradient", "preview", "sidebar", "background", "rounded", "preset", "cyber", "stealth", "cinematic"] },
   { section: "security", label: "Security", keywords: ["password", "2fa", "biometric", "fingerprint", "face", "session", "login", "encryption", "lock", "recovery", "backup codes", "device", "suspicious"] },
   { section: "privacy", label: "Privacy", keywords: ["visibility", "tracking", "analytics", "private", "hidden", "sync", "activity", "encrypted"] },
   { section: "notifications", label: "Notifications", keywords: ["email", "push", "alert", "backup", "upload", "weekly", "security", "workspace"] },
-  { section: "workspace", label: "Workspace", keywords: ["grid", "list", "files", "hidden", "preview", "sort", "auto-save", "density", "spacing", "icons"] },
+  { section: "workspace", label: "Workspace", keywords: ["grid", "list", "split", "detail", "files", "hidden", "preview", "sort", "auto-save", "density", "spacing", "icons", "memory", "compact-grid"] },
   { section: "storage", label: "Storage & Data", keywords: ["cleanup", "version", "compression", "storage", "cache", "trash", "upload", "limit"] },
   { section: "backup", label: "Backup & Recovery", keywords: ["backup", "restore", "recovery", "frequency", "cloud", "export"] },
   { section: "import-export", label: "Import / Export", keywords: ["import", "export", "settings", "workspace", "theme", "layout"] },

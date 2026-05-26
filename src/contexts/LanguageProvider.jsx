@@ -1,5 +1,5 @@
-import { createContext, useContext, useEffect, useState } from "react";
-import { useSettings } from "./SettingsContext";
+import { createContext, useContext } from "react";
+import { useSettingsStore } from "../stores/useSettingsStore";
 
 // Language translations
 const translations = {
@@ -34,14 +34,10 @@ const translations = {
     dateFormat: "Date Format",
     animations: "Animations",
     uiDensity: "UI Density",
-    workspace: "Workspace",
-    storage: "Storage & Data",
     backup: "Backup & Recovery",
     importExport: "Import / Export",
-    security: "Security",
     privacy: "Privacy",
     notifications: "Notifications",
-    account: "Account",
     system: "System Information",
 
     // Language options
@@ -104,14 +100,10 @@ const translations = {
     dateFormat: "दिनांक प्रारूप",
     animations: "एनिमेशन",
     uiDensity: "यूआई घनत्व",
-    workspace: "वर्कस्पेस",
-    storage: "स्टोरेज और डेटा",
     backup: "बैकअप और पुनर्प्राप्ति",
     importExport: "आयात / निर्यात",
-    security: "सुरक्षा",
     privacy: "गोपनीयता",
     notifications: "सूचनाएं",
-    account: "खाता",
     system: "सिस्टम जानकारी",
 
     // Language options
@@ -174,14 +166,10 @@ const translations = {
     dateFormat: "Formato de fecha",
     animations: "Animaciones",
     uiDensity: "Densidad de interfaz",
-    workspace: "Espacio de trabajo",
-    storage: "Almacenamiento y datos",
     backup: "Copia de seguridad y recuperación",
     importExport: "Importar / Exportar",
-    security: "Seguridad",
     privacy: "Privacidad",
     notifications: "Notificaciones",
-    account: "Cuenta",
     system: "Información del sistema",
 
     // Language options
@@ -244,14 +232,10 @@ const translations = {
     dateFormat: "Format de date",
     animations: "Animations",
     uiDensity: "Densité de l'interface",
-    workspace: "Espace de travail",
-    storage: "Stockage et données",
     backup: "Sauvegarde et récupération",
     importExport: "Importer / Exporter",
-    security: "Sécurité",
     privacy: "Confidentialité",
     notifications: "Notifications",
-    account: "Compte",
     system: "Informations système",
 
     // Language options
@@ -292,20 +276,14 @@ const LanguageContext = createContext(null);
 const defaultLanguageFallback = "en";
 
 export function LanguageProvider({ children }) {
-  const { settings } = useSettings();
+  const language = useSettingsStore(
+    (s) => (s.draft ?? s.settings).general.language
+  );
 
-  const safeLanguage = settings?.general?.language ?? defaultLanguageFallback;
+  const currentLanguage = language ?? defaultLanguageFallback;
 
-  const [currentLanguage, setCurrentLanguage] = useState(safeLanguage);
-
-  // Update language when settings change
-  useEffect(() => {
-    setCurrentLanguage(safeLanguage);
-  }, [safeLanguage]);
-
-  // Translation function
   const t = (key) => {
-    const langCode = currentLanguage === "English" ? "en" : 
+    const langCode = currentLanguage === "English" ? "en" :
                      currentLanguage === "Hindi" ? "hi" :
                      currentLanguage === "Spanish" ? "es" :
                      currentLanguage === "French" ? "fr" : "en";
@@ -314,7 +292,7 @@ export function LanguageProvider({ children }) {
 
   // Change language
   const changeLanguage = (lang) => {
-    setCurrentLanguage(lang);
+    useSettingsStore.getState().updateDraft("general", "language", lang);
   };
 
   // Get available languages
@@ -338,6 +316,7 @@ export function LanguageProvider({ children }) {
 }
 
 // Custom hook to use language
+/* eslint-disable react-refresh/only-export-components */
 export function useLanguage() {
   const context = useContext(LanguageContext);
   if (!context) {

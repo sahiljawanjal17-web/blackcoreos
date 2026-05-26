@@ -9,27 +9,24 @@ const SETTINGS_STORAGE_KEY = "devcloud_settings";
 
 // Provider component
 export function SettingsProvider({ children }) {
-  const [settings, setSettings] = useState(() => normalizeSettingsShape(defaultSettings));
-  const [isLoaded, setIsLoaded] = useState(false);
-  const [unsavedChanges, setUnsavedChanges] = useState(false);
+  const [settings, setSettings] = useState(() => {
+    if (typeof window === "undefined") {
+      return normalizeSettingsShape(defaultSettings);
+    }
 
-  // Load settings from localStorage on mount
-  useEffect(() => {
     try {
       const stored = localStorage.getItem(SETTINGS_STORAGE_KEY);
       if (stored) {
-        const parsed = JSON.parse(stored || "{}");
-        setSettings(normalizeSettingsShape(parsed));
-      } else {
-        setSettings(normalizeSettingsShape(defaultSettings));
+        return normalizeSettingsShape(JSON.parse(stored));
       }
+      return normalizeSettingsShape(defaultSettings);
     } catch (error) {
       console.error("Failed to load settings:", error);
-      setSettings(normalizeSettingsShape(defaultSettings));
-    } finally {
-      setIsLoaded(true);
+      return normalizeSettingsShape(defaultSettings);
     }
-  }, []);
+  });
+  const isLoaded = true;
+  const [unsavedChanges, setUnsavedChanges] = useState(false);
 
   // Save settings to localStorage whenever they change
   useEffect(() => {
@@ -210,6 +207,7 @@ export function SettingsProvider({ children }) {
 }
 
 // Custom hook to use settings
+/* eslint-disable react-refresh/only-export-components */
 export function useSettings() {
   const context = useContext(SettingsContext);
   if (!context) {

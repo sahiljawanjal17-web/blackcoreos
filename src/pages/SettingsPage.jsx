@@ -46,6 +46,11 @@ export default function SettingsPage({ onBack }) {
   const sectionDirty = isSectionDirty(settingsSection);
   const anyDirty = isDirty();
 
+  const needsProtection =
+    PROTECTED_SECTIONS.includes(settingsSection) &&
+    settings?.security?.settingsProtected &&
+    !!settings?.security?.settingsPasswordHash;
+
   const navigateSection = useCallback(
     (id) => {
       setSettingsSection(id);
@@ -103,11 +108,6 @@ export default function SettingsPage({ onBack }) {
     resetSection(settingsSection);
   };
 
-  const needsProtection =
-    PROTECTED_SECTIONS.includes(settingsSection) &&
-    settings?.security?.settingsProtected &&
-    !!settings?.security?.settingsPasswordHash;
-
   const handleSearchSelect = (id) => {
     navigateSection(id);
     setSearch("");
@@ -130,7 +130,6 @@ export default function SettingsPage({ onBack }) {
       transition={{ duration: 0.45, ease: [0.22, 1, 0.36, 1] }}
       className="pb-16"
     >
-      {/* Settings page header — matches reference */}
       <div className="mb-6 flex flex-wrap items-end justify-between gap-4">
         <div>
           <h1 className="text-3xl font-bold tracking-tight text-white md:text-4xl">
@@ -154,7 +153,6 @@ export default function SettingsPage({ onBack }) {
         </motion.button>
       </div>
 
-      {/* OS layout: secondary nav + single active panel */}
       <div className="flex flex-col gap-4 lg:flex-row lg:gap-6">
         <SettingsNavSidebar
           activeId={settingsSection}
@@ -174,7 +172,6 @@ export default function SettingsPage({ onBack }) {
               exit={{ opacity: 0, x: -20, filter: "blur(6px)" }}
               transition={{ duration: 0.4, ease: [0.22, 1, 0.36, 1] }}
             >
-              {/* Section header with neon accent */}
               <div
                 className="border-b border-[rgba(0,170,255,0.12)] px-5 py-5 md:px-6"
                 style={{
@@ -226,7 +223,6 @@ export default function SettingsPage({ onBack }) {
                   <SettingsProtectionGate
                     sectionId={settingsSection}
                     sectionLabel={active?.label}
-                    onUnlocked={() => {}}
                   />
                 ) : (
                   <SettingsSectionContent

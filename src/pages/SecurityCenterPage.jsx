@@ -1,12 +1,12 @@
 import { motion } from "framer-motion";
-import { HiOutlineArrowLeft, HiOutlineShieldCheck, HiOutlineDevicePhoneMobile, HiOutlineLockClosed, HiFingerPrint, HiOutlineFaceSmile, HiOutlineKey, HiOutlineChartBar, HiOutlineExclamationTriangle, HiOutlineClock, HiOutlineCheckCircle, HiOutlineXCircle } from "react-icons/hi2";
+import { HiOutlineArrowLeft, HiOutlineShieldCheck, HiOutlineDevicePhoneMobile, HiOutlineLockClosed, HiFingerPrint, HiOutlineFaceSmile, HiOutlineKey, HiOutlineChartBar, HiOutlineClock, HiOutlineCheckCircle, HiOutlineXCircle } from "react-icons/hi2";
 import { useAuthStore } from "../stores/useAuthStore";
 import { useSettingsStore } from "../stores/useSettingsStore";
 import { useSecurityStore } from "../stores/useSecurityStore";
 
 export default function SecurityCenterPage({ onBack }) {
   const security = useSettingsStore((s) => s.settings?.security);
-  const { sessions, securityLogs } = useAuthStore();
+  const { sessions } = useAuthStore();
   const { 
     passwordEnabled, 
     fingerprintEnabled, 

@@ -1,48 +1,40 @@
-import { motion, AnimatePresence } from "framer-motion";
-import { useState, useEffect, useCallback, useRef } from "react";
-import { HiOutlineEye, HiOutlineEyeSlash, HiArrowRight, HiXMark } from "react-icons/hi2";
+import { AnimatePresence, motion } from "framer-motion";
+import { useEffect, useRef, useState } from "react";
+import { HiArrowRight, HiOutlineEye, HiOutlineEyeSlash, HiXMark } from "react-icons/hi2";
 
 export default function PasswordScreen({ onSkip, onSuccess, onCancel, mode = "enter", authError }) {
   const [password, setPassword] = useState("");
   const [isVisible, setIsVisible] = useState(false);
-  const [passwordType, setPasswordType] = useState("string");
-  const [strength, setStrength] = useState(0);
   const [isTyping, setIsTyping] = useState(false);
   const inputRef = useRef(null);
   const [localError, setLocalError] = useState(null);
+  const [particles] = useState(() =>
+    Array.from({ length: 30 }, (_, i) => ({
+      id: i,
+      left: `${((i * 13) % 100) + 1}%`,
+      top: `${((i * 19) % 100) + 1}%`,
+      duration: 4 + ((i % 3) + 1),
+      delay: (i % 3) * 1,
+    }))
+  );
 
-  // Detect password type dynamically
-  useEffect(() => {
-    if (!password) {
-      setPasswordType("string");
-      return;
-    }
+  const passwordType = (() => {
+    if (!password) return "string";
 
     const hasLetters = /[a-zA-Z]/.test(password);
     const hasNumbers = /\d/.test(password);
     const hasSymbols = /[!@#$%^&*(),.?":{}|<>]/.test(password);
 
-    if (hasLetters && hasNumbers && hasSymbols) {
-      setPasswordType("mixed");
-    } else if (hasLetters && hasSymbols) {
-      setPasswordType("symbol");
-    } else if (hasNumbers && hasSymbols) {
-      setPasswordType("symbol");
-    } else if (hasNumbers) {
-      setPasswordType("numeric");
-    } else if (hasSymbols) {
-      setPasswordType("symbol");
-    } else {
-      setPasswordType("string");
-    }
-  }, [password]);
+    if (hasLetters && hasNumbers && hasSymbols) return "mixed";
+    if (hasLetters && hasSymbols) return "symbol";
+    if (hasNumbers && hasSymbols) return "symbol";
+    if (hasNumbers) return "numeric";
+    if (hasSymbols) return "symbol";
+    return "string";
+  })();
 
-  // Calculate password strength
-  useEffect(() => {
-    if (!password) {
-      setStrength(0);
-      return;
-    }
+  const strength = (() => {
+    if (!password) return 0;
 
     let score = 0;
     if (password.length >= 8) score += 25;
@@ -51,8 +43,8 @@ export default function PasswordScreen({ onSkip, onSuccess, onCancel, mode = "en
     if (/\d/.test(password)) score += 15;
     if (/[!@#$%^&*(),.?":{}|<>]/.test(password)) score += 20;
 
-    setStrength(Math.min(score, 100));
-  }, [password]);
+    return Math.min(score, 100);
+  })();
 
   // Get color based on character type
   const getCharacterColor = (char) => {
@@ -62,16 +54,6 @@ export default function PasswordScreen({ onSkip, onSuccess, onCancel, mode = "en
       return "#ffd700"; // yellow/orange for integers/numbers
     } else {
       return "#ff00ff"; // purple/pink for symbols/special characters
-    }
-  };
-
-  // Get overall theme color based on password type
-  const getTypeColor = () => {
-    switch (passwordType) {
-      case "numeric": return "#ffd700"; // yellow/orange
-      case "symbol": return "#ff00ff"; // purple/pink
-      case "mixed": return "#39ff14"; // green for mixed
-      default: return "#00d4ff"; // cyan/blue for strings
     }
   };
 
@@ -151,19 +133,20 @@ export default function PasswordScreen({ onSkip, onSuccess, onCancel, mode = "en
   }, []);
 
   // Handle auth error from parent
+  /* eslint-disable react-hooks/set-state-in-effect */
   useEffect(() => {
     if (authError) {
       setLocalError(authError);
       setPassword("");
-      // Clear error after 3 seconds
       const timeout = setTimeout(() => {
         setLocalError(null);
       }, 3000);
       return () => clearTimeout(timeout);
     }
-  }, [authError]);
 
-  const typeColor = getTypeColor();
+    setLocalError(null);
+  }, [authError]);
+  /* eslint-enable react-hooks/set-state-in-effect */
 
   return (
     <motion.div
@@ -215,14 +198,14 @@ export default function PasswordScreen({ onSkip, onSuccess, onCancel, mode = "en
 
       {/* Enhanced particle effects with neon green */}
       <div className="absolute inset-0 pointer-events-none overflow-hidden">
-        {[...Array(30)].map((_, i) => (
+        {particles.map((particle) => (
           <motion.div
-            key={i}
+            key={particle.id}
             className="absolute w-1.5 h-1.5 rounded-full"
             style={{
               background: "#39ff14",
-              left: `${Math.random() * 100}%`,
-              top: `${Math.random() * 100}%`,
+              left: particle.left,
+              top: particle.top,
               boxShadow: `0 0 10px #39ff14, 0 0 20px #39ff1460`
             }}
             animate={{
@@ -231,9 +214,9 @@ export default function PasswordScreen({ onSkip, onSuccess, onCancel, mode = "en
               y: [0, -150, -300]
             }}
             transition={{
-              duration: 4 + Math.random() * 3,
+              duration: particle.duration,
               repeat: Infinity,
-              delay: Math.random() * 3,
+              delay: particle.delay,
               ease: "easeInOut"
             }}
           />

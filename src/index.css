@@ -1,5 +1,4 @@
 @import "tailwindcss";
-@import "devicon/devicon.min.css";
 
 @theme {
   --color-bg-deep: #050816;
@@ -91,11 +90,6 @@ body {
   box-shadow: 0 0 20px rgba(0, 191, 255, 0.15);
 }
 
-.devicon-icon {
-  font-size: 2.25rem;
-  line-height: 1;
-  display: inline-block;
-}
 
 ::-webkit-scrollbar {
   width: 8px;
@@ -197,6 +191,170 @@ html.private-mode::after {
   pointer-events: none;
   box-shadow: inset 0 0 80px rgba(170, 59, 255, 0.08);
   z-index: 9999;
+}
+
+/* Account Center — app-wide theme (glass + neon preserved) */
+html.devcloud-theme-light {
+  --dashboard-bg: #e8f4ff;
+  --card-bg: #f0f7ff;
+  --neon-primary: var(--account-accent, #00bfff);
+  color-scheme: light;
+}
+
+html.devcloud-theme-light body {
+  background: #e8f4ff;
+  color: #0a1628;
+}
+
+html.devcloud-theme-light .glass-panel,
+html.devcloud-theme-light .neon-card {
+  background: color-mix(in srgb, #f0f7ff 88%, transparent);
+  border-color: rgba(0, 140, 200, 0.28);
+  box-shadow: 0 0 20px rgba(0, 191, 255, 0.12);
+}
+
+html.devcloud-theme-light .glass-panel h1,
+html.devcloud-theme-light .glass-panel h2,
+html.devcloud-theme-light .glass-panel p.text-white,
+html.devcloud-theme-light .glass-panel .text-white {
+  color: #0a1628;
+}
+
+html.devcloud-theme-dark {
+  color-scheme: dark;
+}
+
+/* ——— DevCloud OS engines (General · Appearance · Workspace) ——— */
+
+html[data-density="compact"] {
+  --density-scale: 0.82;
+  --padding-scale: 0.75;
+}
+
+html[data-density="spacious"] {
+  --density-scale: 1.12;
+  --padding-scale: 1.2;
+}
+
+html.a11y-large-text {
+  font-size: calc(var(--font-size, 16px) * 1.12) !important;
+}
+
+html.a11y-high-contrast .glass-panel,
+html.a11y-high-contrast .neon-card {
+  border-color: rgba(0, 207, 255, 0.55) !important;
+}
+
+html.a11y-reduced-flash .neon-card:hover,
+html.a11y-reduced-flash .workspace-grid-card:hover {
+  box-shadow: 0 0 8px rgba(0, 191, 255, 0.15) !important;
+}
+
+html.motion-cinematic .neon-card {
+  transition-duration: calc(0.4s * var(--motion-transition-speed, 1));
+}
+
+html.motion-reduced *,
+html.skip-startup.app-booting {
+  animation-duration: 0.01ms !important;
+  transition-duration: 0.01ms !important;
+}
+
+html:not(.skip-startup).app-booting {
+  opacity: 0;
+  filter: blur(12px);
+}
+
+.workspace-file-row .workspace-file-cell {
+  padding-top: var(--workspace-row-pad, 0.65rem);
+  padding-bottom: var(--workspace-row-pad, 0.65rem);
+}
+
+.workspace-file-row-detail .workspace-file-cell {
+  padding-top: calc(var(--workspace-row-pad, 0.65rem) * 1.35);
+  padding-bottom: calc(var(--workspace-row-pad, 0.65rem) * 1.35);
+}
+
+.workspace-grid-card {
+  transition-duration: calc(0.25s * var(--motion-transition-speed, 1));
+}
+
+html.workspace-animations-off .workspace-grid-card,
+html.workspace-animations-off .workspace-action-btn {
+  transition: none !important;
+}
+
+html[data-workspace-view="grid"] .workspace-page,
+html[data-workspace-view="compact-grid"] .workspace-page {
+  --workspace-layout: grid;
+}
+
+.workspace-preview-pane {
+  border-color: rgba(0, 191, 255, calc(var(--border-glow, 0.35) * 0.8));
+}
+
+html.performance-mode .workspace-preview-pane {
+  backdrop-filter: blur(4px) !important;
+}
+
+.interactive-glow {
+  box-shadow: 0 0 calc(20px * var(--hover-intensity, 1) * var(--motion-hover, 1))
+    color-mix(in srgb, var(--neon-primary) 35%, transparent);
+}
+
+/* Security & privacy architecture */
+html.stealth-mode .admin-only,
+html.hide-admin-tools .admin-only {
+  display: none !important;
+}
+
+html.hide-editing-controls .editing-control,
+html.hide-editing-controls [data-editing-control] {
+  display: none !important;
+}
+
+html.hide-triple-dot-menus .file-actions-trigger {
+  visibility: hidden;
+  pointer-events: none;
+}
+
+html.private-workspace-mode .workspace-sensitive {
+  transition: filter 0.3s ease;
+}
+
+html.secure-viewing-mode .workspace-preview-pane,
+html.secure-viewing-mode .sensitive-preview {
+  filter: blur(6px);
+}
+
+html.secure-viewing-mode .workspace-preview-pane:hover {
+  filter: blur(0);
+}
+
+html.hidden-storage-protected [data-hidden-storage] {
+  display: none !important;
+}
+
+html.hidden-owner-mode [data-owner-only] {
+  display: none !important;
+}
+
+html.encrypted-mode body::before {
+  content: "";
+  position: fixed;
+  inset: 0;
+  pointer-events: none;
+  box-shadow: inset 0 0 60px rgba(57, 255, 20, 0.04);
+  z-index: 9998;
+}
+
+html.globally-locked {
+  cursor: not-allowed;
+}
+
+html.globally-locked main {
+  filter: blur(4px);
+  pointer-events: none;
 }
 
 @media (prefers-reduced-motion: reduce) {

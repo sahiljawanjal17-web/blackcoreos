@@ -1,6 +1,22 @@
 import { motion } from "framer-motion";
 import { analyzePassword } from "../utils/passwordStrength";
 
+export function SettingGroup({ title, description, children }) {
+  return (
+    <section className="mb-8 last:mb-0">
+      <div className="mb-4 border-b border-[rgba(0,170,255,0.12)] pb-3">
+        <h3 className="text-xs font-bold uppercase tracking-[0.2em] text-[#7de3ff]">
+          {title}
+        </h3>
+        {description && (
+          <p className="mt-1 text-xs text-[#6d8fa8]">{description}</p>
+        )}
+      </div>
+      <div className="space-y-0">{children}</div>
+    </section>
+  );
+}
+
 export function SettingRow({ label, description, children }) {
   return (
     <div className="flex flex-col gap-2 border-b border-[rgba(0,170,255,0.08)] py-4 sm:flex-row sm:items-center sm:justify-between">
@@ -43,14 +59,15 @@ export function SettingInput({ value, onChange, type = "text", placeholder }) {
   );
 }
 
-export function SettingToggle({ checked, onChange }) {
+export function SettingToggle({ checked, onChange, disabled = false }) {
   return (
     <button
       type="button"
       role="switch"
       aria-checked={checked}
-      onClick={() => onChange(!checked)}
-      className={`relative h-7 w-12 rounded-full border transition-colors ${
+      disabled={disabled}
+      onClick={() => !disabled && onChange(!checked)}
+      className={`relative h-7 w-12 rounded-full border transition-colors disabled:cursor-not-allowed disabled:opacity-40 ${
         checked
           ? "border-[#00bfff] bg-[rgba(0,191,255,0.35)] shadow-[0_0_12px_rgba(0,191,255,0.4)]"
           : "border-[rgba(0,170,255,0.2)] bg-[rgba(10,15,30,0.9)]"

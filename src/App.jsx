@@ -11,11 +11,16 @@ import SettingsPage from "./pages/SettingsPage";
 import AuthenticationFlow from "./components/security/AuthenticationFlow";
 import FrontPage from "./components/FrontPage";
 import Sidebar from "./components/Sidebar";
+import CommandPalette from "./components/CommandPalette";
 import ToastContainer from "./components/ToastContainer";
 import WorkspacePage from "./components/WorkspacePage";
 
 import TopBar from "./layouts/TopBar";
 
+import { useAccountTheme } from "./account/useAccountTheme";
+import { applyPrivacyArchitecture } from "./engines/privacyArchitecture";
+import { recordSuccessfulAuth } from "./engines/securityArchitecture";
+import { useSecuritySessionStore } from "./stores/useSecuritySessionStore";
 import { useKeyboardShortcuts } from "./hooks/useKeyboardShortcuts";
 import { useSettingsEffects } from "./hooks/useSettingsEffects";
 
@@ -27,19 +32,9 @@ import { createRestorePoint } from "./engines/backupEngine";
 import { useAppStore } from "./stores/useAppStore";
 import { useEditingStore } from "./stores/useEditingStore";
 import { useNotificationStore } from "./stores/useNotificationStore";
-import { useSecurityStore } from "./stores/useSecurityStore";
-    // keep silent to avoid UI disruption
-  }
-  render() {
-    if (this.state.hasError) return null;
-    return this.props.children;
-  }
-}) {}
-
-const SettingsBootFallback = ({ children }) => {
-  // Minimal wrapper to avoid crash from bad settings
-  return children;
-};
+import { useSettingsStore } from "./stores/useSettingsStore";
+import { useWorkspaceStore } from "./stores/useWorkspaceStore";
+import { getWorkspaceKey } from "./utils/workspaceKey";
 import {
   clearSettingsHash,
   parseSettingsHash,
@@ -60,19 +55,12 @@ export default function App() {
     toggleSidebar,
     setSettingsSection,
   } = useAppStore();
-const passwordEnabled = useSecurityStore((s) => s.passwordEnabled);
-const passwordHash = useSecurityStore((s) => s.passwordHash);
-const fingerprintEnabled = useSecurityStore((s) => s.fingerprintEnabled);
-const faceLockEnabled = useSecurityStore((s) => s.faceLockEnabled);
-const getEnabledMethods = useSecurityStore((s) => s.getEnabledMethods);
-  
   // Page switching state
   const [currentPage, setCurrentPage] = useState("one"); // "one", "two", or "three"
-  
+
   // Authentication state
   const [requireAuth, setRequireAuth] = useState(false);
   const [authMode, setAuthMode] = useState("authenticate"); // "authenticate", "setup", "confirm"
-  const [hasAuthenticated, setHasAuthenticated] = useState(false);
 
   // Handler to switch to Page Two
   const goToPageTwo = useCallback(() => {
@@ -94,13 +82,15 @@ const getEnabledMethods = useSecurityStore((s) => s.getEnabledMethods);
   // Authentication handlers
   const handleAuthComplete = useCallback(() => {
     setRequireAuth(false);
-    setHasAuthenticated(true);
-    sessionStorage.setItem('security_authenticated', 'true');
+    sessionStorage.setItem("security_authenticated", "true");
+    useSecuritySessionStore.getState().unlockGlobal();
+    const settings = useSettingsStore.getState().draft ?? useSettingsStore.getState().settings;
+    applyPrivacyArchitecture(settings);
+    recordSuccessfulAuth("session");
   }, []);
 
   const handleAuthCancel = useCallback(() => {
     setRequireAuth(false);
-    // Navigate back to safe page
     setView("front");
     setActiveNav("programming");
   }, [setView, setActiveNav]);
@@ -158,29 +148,24 @@ const getEnabledMethods = useSecurityStore((s) => s.getEnabledMethods);
   const pushToast = useNotificationStore((s) => s.push);
 
   useSettingsEffects();
+  useAccountTheme();
+
+  // Recovery: clear persisted lock flags from prior auth-gate builds (prevents black screen).
+  useEffect(() => {
+    useSecuritySessionStore.setState({ globallyLocked: false });
+  }, []);
 
   const [floatingSidebar, setFloatingSidebar] = useState(
     () => window.matchMedia("(max-width: 1023px)").matches
   );
-  const [booted, setBooted] = useState(() => !(settings?.general?.startupAnimation ?? true));
-  // Check authentication status on mount and trigger if needed
-  useEffect(() => {
-    const isAuthenticated = sessionStorage.getItem('security_authenticated') === 'true';
-    const methods = getEnabledMethods();
-    
-    if (methods.length === 0) {
-      // No security methods enabled, proceed directly
-      setHasAuthenticated(true);
-    } else if (!isAuthenticated) {
-      // Has methods but not authenticated, trigger auth
-      triggerAuthentication('authenticate');
-    } else {
-      setHasAuthenticated(true);
-    }
-  }, [triggerAuthentication, getEnabledMethods, passwordEnabled, fingerprintEnabled, faceLockEnabled]);
+  const [booted, setBooted] = useState(true);
 
   useEffect(() => {
-    if (!(settings?.general?.startupAnimation ?? true)) return;
+    const startupEnabled = settings?.general?.startupAnimation ?? true;
+    if (!startupEnabled) {
+      setBooted(true);
+      return;
+    }
     const t = setTimeout(() => setBooted(true), 800);
     return () => clearTimeout(t);
   }, [settings?.general?.startupAnimation]);
@@ -266,7 +251,16 @@ const getEnabledMethods = useSecurityStore((s) => s.getEnabledMethods);
     setSettingsHash(useAppStore.getState().settingsSection || "general");
   }, [setView, setActiveNav]);
 
-  useKeyboardShortcuts({ onOpenSettings: openSettings });
+  const openWorkspaceNav = useCallback(() => {
+    setView("workspace");
+    setActiveNav("workspace");
+    setAppHashView("workspace");
+  }, [setView, setActiveNav]);
+
+  const { commandOpen, setCommandOpen, commandPaletteEnabled } = useKeyboardShortcuts({
+    onOpenSettings: openSettings,
+    onOpenWorkspace: openWorkspaceNav,
+  });
 
   const openLibraryWorkspace = useCallback(
     (language, library) => {
@@ -373,6 +367,7 @@ const getEnabledMethods = useSecurityStore((s) => s.getEnabledMethods);
       workspace,
       floatingSidebar,
       setSidebarOpen,
+      handleViewChange,
     ]
   );
 
@@ -388,9 +383,9 @@ const getEnabledMethods = useSecurityStore((s) => s.getEnabledMethods);
     <SettingsProvider>
       <ThemeProvider>
         <LanguageProvider>
-          {/* Authentication Flow Overlay - Entry Gate */}
+          {/* App-wide auth gate disabled for stability — settings use section-level protection */}
           <AnimatePresence>
-            {requireAuth && (
+            {false && requireAuth && (
               <AuthenticationFlow
                 mode={authMode}
                 onComplete={handleAuthComplete}
@@ -399,10 +394,9 @@ const getEnabledMethods = useSecurityStore((s) => s.getEnabledMethods);
             )}
           </AnimatePresence>
 
-          {/* Main App Content - Only shown after authentication */}
-          {!requireAuth && (
+          {booted && (
             <div
-              className={`app-root relative min-h-screen overflow-x-hidden text-[#e8f4ff] ${booted ? "app-booted" : "app-booting"}`}
+              className={`app-root relative min-h-screen overflow-x-hidden text-[#e8f4ff] app-booted`}
               style={{ background: "var(--dashboard-bg, #050816)" }}
             >
               <div className="pointer-events-none fixed inset-0 z-0" aria-hidden>
@@ -529,6 +523,9 @@ const getEnabledMethods = useSecurityStore((s) => s.getEnabledMethods);
               </main>
 
               <ToastContainer />
+              {commandPaletteEnabled && (
+                <CommandPalette open={commandOpen} onClose={() => setCommandOpen(false)} />
+              )}
             </div>
           )}
         </LanguageProvider>

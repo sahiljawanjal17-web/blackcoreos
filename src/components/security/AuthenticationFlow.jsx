@@ -4,88 +4,85 @@ import PasswordScreen from "./PasswordScreen";
 import FaceLockScreen from "./FaceLockScreen";
 import FingerprintScreen from "./FingerprintScreen";
 import { useSecurityStore } from "../../stores/useSecurityStore";
+import { useSettingsStore } from "../../stores/useSettingsStore";
+import { getResolvedAuthChain } from "../../engines/securityPolicy";
 import { verifyPassword } from "../../engines/securityEngine";
 
 export default function AuthenticationFlow({ onComplete, onCancel, mode = "authenticate" }) {
-  // Individual selectors to ensure reactivity to store changes
-  const passwordEnabled = useSecurityStore((s) => s.passwordEnabled);
   const passwordHash = useSecurityStore((s) => s.passwordHash);
-  const fingerprintEnabled = useSecurityStore((s) => s.fingerprintEnabled);
-  const faceLockEnabled = useSecurityStore((s) => s.faceLockEnabled);
   const allowSkip = useSecurityStore((s) => s.allowSkip);
-  const getEnabledMethods = useSecurityStore((s) => s.getEnabledMethods);
+  const settings = useSettingsStore((s) => s.settings);
   const recordSuccess = useSecurityStore((s) => s.recordSuccess);
   const recordFailedAttempt = useSecurityStore((s) => s.recordFailedAttempt);
 
+  const enabledMethods = useMemo(
+    () => getResolvedAuthChain(settings),
+    [settings]
+  );
+
   const [currentStep, setCurrentStep] = useState(0);
-  const [authMethods, setAuthMethods] = useState([]);
   const [completedMethods, setCompletedMethods] = useState(new Set());
-  const [currentScreen, setCurrentScreen] = useState(null);
   const [authError, setAuthError] = useState(null);
 
-  // Initialize authentication methods whenever enabled state changes
+  const safeCurrentStep = Math.max(
+    0,
+    Math.min(currentStep, Math.max(enabledMethods.length - 1, 0))
+  );
+  const currentScreen = enabledMethods[safeCurrentStep] ?? null;
+
   useEffect(() => {
-    const methods = getEnabledMethods();
-    setAuthMethods(methods);
     setCurrentStep(0);
     setCompletedMethods(new Set());
     setAuthError(null);
-    // Set initial screen
-    if (methods.length > 0) {
-      setCurrentScreen(methods[0]);
-    } else {
-      // No authentication methods enabled, complete immediately
-      onComplete();
-    }
-  }, [passwordEnabled, fingerprintEnabled, faceLockEnabled, getEnabledMethods, onComplete, allowSkip]);
-
-  // Memoize enabled methods
-  const enabledMethods = useMemo(() => getEnabledMethods(), [passwordEnabled, fingerprintEnabled, faceLockEnabled, getEnabledMethods]);
+  }, [enabledMethods.join(",")]);
 
   const handleSkip = useCallback(() => {
-    const currentIdx = authMethods.indexOf(currentScreen);
-    const remainingMethods = authMethods.filter((method, idx) => {
+    const currentIdx = enabledMethods.indexOf(currentScreen);
+    const remainingMethods = enabledMethods.filter((method, idx) => {
       return idx > currentIdx && !completedMethods.has(method);
     });
 
     if (remainingMethods.length > 0) {
-      const nextMethod = remainingMethods[0];
-      setCurrentStep(authMethods.indexOf(nextMethod));
-      setCurrentScreen(nextMethod);
+      setCurrentStep(enabledMethods.indexOf(remainingMethods[0]));
     } else {
-      // No more methods, complete authentication
       onComplete();
     }
-  }, [currentStep, authMethods, currentScreen, completedMethods, onComplete, allowSkip]);
+  }, [currentScreen, completedMethods, enabledMethods, onComplete]);
 
-  const handleAuthSuccess = useCallback((data) => {
-    recordSuccess();
-    setCompletedMethods(prev => new Set([...prev, currentScreen]));
-    const remainingMethods = authMethods.filter(method => !completedMethods.has(method) && method !== currentScreen);
+  const handleAuthSuccess = useCallback(
+    (data) => {
+      recordSuccess();
+      setCompletedMethods((prev) => new Set([...prev, currentScreen]));
+      const remainingMethods = enabledMethods.filter(
+        (method) => !completedMethods.has(method) && method !== currentScreen
+      );
 
-    if (remainingMethods.length === 0) {
-      onComplete(data);
-    } else {
-      const nextMethod = remainingMethods[0];
-      setCurrentStep(authMethods.indexOf(nextMethod));
-      setCurrentScreen(nextMethod);
-      setAuthError(null);
-    }
-  }, [currentScreen, completedMethods, authMethods, onComplete, recordSuccess]);
+      if (remainingMethods.length === 0) {
+        onComplete(data);
+      } else {
+        setCurrentStep(enabledMethods.indexOf(remainingMethods[0]));
+        setAuthError(null);
+      }
+    },
+    [currentScreen, completedMethods, enabledMethods, onComplete, recordSuccess]
+  );
 
-  const handlePasswordSuccess = useCallback(async (password) => {
-    if (mode === "create") {
-      handleAuthSuccess(password);
-      return;
-    }
-    const isValid = await verifyPassword(password, passwordHash);
-    if (isValid) {
-      handleAuthSuccess(password);
-    } else {
-      recordFailedAttempt();
-      setAuthError("incorrect_password");
-    }
-  }, [mode, passwordHash, handleAuthSuccess, recordFailedAttempt]);
+  const handlePasswordSuccess = useCallback(
+    async (password) => {
+      if (mode === "create") {
+        handleAuthSuccess(password);
+        return;
+      }
+      const isValid = await verifyPassword(password, passwordHash);
+      if (isValid) {
+        handleAuthSuccess(password);
+      } else {
+        recordFailedAttempt();
+        setAuthError("incorrect_password");
+      }
+    },
+    [mode, passwordHash, handleAuthSuccess, recordFailedAttempt]
+  );
 
   const handleCancel = useCallback(() => {
     onCancel();
@@ -104,6 +101,7 @@ export default function AuthenticationFlow({ onComplete, onCancel, mode = "authe
           />
         );
       case "faceLock":
+      case "faceUnlock":
         return (
           <FaceLockScreen
             mode={mode === "setup" ? "setup" : "scan"}

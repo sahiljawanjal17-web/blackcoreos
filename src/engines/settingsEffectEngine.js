@@ -1,4 +1,8 @@
 import { applyAppearance, languageToCode } from "./appearanceEngine";
+import { applyGeneralWithMotion } from "./generalEngine";
+import { applyPrivacyArchitecture } from "./privacyArchitecture";
+import { syncSecurityArchitecture } from "./securityArchitecture";
+import { applyWorkspaceEngine } from "./workspaceEngine";
 
 /**
  * Applies the full settings object to the live DOM / document.
@@ -7,46 +11,17 @@ import { applyAppearance, languageToCode } from "./appearanceEngine";
 export function applyAllSettings(settings) {
   if (!settings) return;
 
-  const { general, appearance, workspace, privacy } = settings;
+  const { general, appearance, workspace } = settings;
   const root = document.documentElement;
 
+  applyGeneralWithMotion(root, general, appearance);
   applyAppearance(appearance, general);
+  applyWorkspaceEngine(root, workspace);
 
   root.setAttribute("data-lang", languageToCode(general.language));
-  root.setAttribute("data-timezone", general.timezone);
-  root.setAttribute("data-date-format", general.dateFormat);
-  root.setAttribute("data-density", general.uiDensity);
-  root.setAttribute("data-workspace-view", workspace.defaultView);
-  root.setAttribute("data-table-spacing", workspace.tableSpacing);
-  root.setAttribute("data-file-density", workspace.fileDensity);
-  root.setAttribute("data-icon-scale", String(workspace.iconScale));
 
-  root.classList.toggle("compact-mode", general.compactMode);
-  root.classList.toggle("performance-mode", general.performanceMode);
-  root.classList.toggle(
-    "reduce-motion",
-    general.motionReduction || !general.animations
-  );
-  root.classList.toggle("animations-off", !general.animations);
-  root.classList.toggle("workspace-animations-off", !workspace.workspaceAnimations);
-  root.classList.toggle("accessibility-mode", general.accessibility);
-  root.classList.toggle("private-mode", privacy.privateMode);
-  root.classList.toggle("private-workspace-mode", privacy.privateWorkspaceMode);
-  root.classList.toggle("compact-workspace", workspace.compactWorkspace);
-
-  root.style.scrollBehavior = general.smoothScrolling ? "smooth" : "auto";
-
-  if (!general.startupAnimation) {
-    root.classList.add("skip-startup");
-  } else {
-    root.classList.remove("skip-startup");
-  }
-
-  // Apply keyboard shortcuts setting
-  root.classList.toggle("keyboard-shortcuts-enabled", general.keyboardShortcuts);
-
-  document.body.style.cursor =
-    general.cursorGlowIntensity > 50 ? "default" : "default";
+  applyPrivacyArchitecture(settings);
+  syncSecurityArchitecture(settings);
 
   window.__DEVCLOUD_SETTINGS__ = settings;
 }

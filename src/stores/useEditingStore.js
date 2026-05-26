@@ -1,9 +1,12 @@
 import { create } from "zustand";
 import { persist } from "zustand/middleware";
+import { recordFailedAuth, recordSuccessfulAuth } from "../engines/securityArchitecture";
+import { verifyPassword } from "../engines/securityEngine";
+import { useSettingsStore } from "./useSettingsStore";
 
 export const useEditingStore = create(
   persist(
-    (set, get) => ({
+    (set) => ({
       unlocked: false,
       branding: {
         appName: "DevCloud",
@@ -14,11 +17,20 @@ export const useEditingStore = create(
       history: [],
       future: [],
 
-      unlock: (password) => {
-        if (password === "devcloud-admin" || password.length >= 4) {
+      unlock: async (password) => {
+        const hash = useSettingsStore.getState().settings?.security?.settingsPasswordHash;
+        if (!hash) {
           set({ unlocked: true });
+          recordSuccessfulAuth("editing-studio");
           return true;
         }
+        const ok = await verifyPassword(password, hash);
+        if (ok) {
+          set({ unlocked: true });
+          recordSuccessfulAuth("editing-studio");
+          return true;
+        }
+        recordFailedAuth("editing-studio");
         return false;
       },
       lock: () => set({ unlocked: false }),
@@ -75,6 +87,11 @@ export const useEditingStore = create(
         }
       },
     }),
-    { name: "devcloud-editing" }
+    {
+      name: "devcloud-editing",
+      onRehydrateStorage: () => (state) => {
+        if (state) state.unlocked = false;
+      },
+    }
   )
 );

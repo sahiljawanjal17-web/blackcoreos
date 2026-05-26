@@ -8,6 +8,7 @@ import {
   HiOutlineMagnifyingGlass,
   HiOutlinePlus,
 } from "react-icons/hi2";
+import { sortWorkspaceFiles } from "../engines/workspaceEngine";
 import { useNotificationStore } from "../stores/useNotificationStore";
 import { useSettingsStore } from "../stores/useSettingsStore";
 import { useWorkspaceStore } from "../stores/useWorkspaceStore";
@@ -17,6 +18,8 @@ import FileTable from "./FileTable";
 import Modal, { GhostButton, ModalInput, PrimaryButton } from "./Modal";
 import { DeviconLogo } from "./TechIcon";
 import UploadModal from "./UploadModal";
+import WorkspaceGridView from "./workspace/WorkspaceGridView";
+import WorkspacePreviewPane from "./workspace/WorkspacePreviewPane";
 
 const actionButtons = [
   { id: "create-file", label: "Create File", icon: HiOutlinePlus },
@@ -31,7 +34,8 @@ export default function WorkspacePage({ workspace, onBack }) {
   const workspaceKey = getWorkspaceKey({ language, library, kind });
 
   const wsSettings = useSettingsStore((s) => (s.draft ?? s.settings).workspace);
-  const autoSave = useSettingsStore((s) => (s.draft ?? s.settings).workspace.autoSave);
+  const updateWorkspaceMemory = useSettingsStore((s) => s.updateWorkspaceMemory);
+  const autoSave = wsSettings.autoSave;
   const pushToast = useNotificationStore((s) => s.push);
   const ensureWorkspace = useWorkspaceStore((s) => s.ensureWorkspace);
   const fileAction = useWorkspaceStore((s) => s.fileAction);
@@ -39,15 +43,22 @@ export default function WorkspacePage({ workspace, onBack }) {
     (s) => s.workspaces[workspaceKey]?.files ?? []
   );
 
+  const viewMode = wsSettings.memory?.lastView ?? wsSettings.defaultView;
+  const activeSort = wsSettings.memory?.lastSort ?? wsSettings.defaultSort;
+
   useEffect(() => {
     ensureWorkspace(workspaceKey, { language, library, kind });
-  }, [workspaceKey, language, library, kind, ensureWorkspace]);
+    updateWorkspaceMemory({
+      lastWorkspaceKey: workspaceKey,
+      lastView: viewMode,
+      lastSort: activeSort,
+    });
+  }, [workspaceKey, language, library, kind, ensureWorkspace, updateWorkspaceMemory, viewMode, activeSort]);
 
   const [search, setSearch] = useState("");
-  const [sortBy, setSortBy] = useState(wsSettings.defaultSort);
-  const activeSort = wsSettings.defaultSort || sortBy;
   const [openMenuId, setOpenMenuId] = useState(null);
   const [panel, setPanel] = useState(null);
+  const [selectedFile, setSelectedFile] = useState(null);
   const [showCreateFile, setShowCreateFile] = useState(false);
   const [showCreateFolder, setShowCreateFolder] = useState(false);
   const [showUpload, setShowUpload] = useState(false);
@@ -55,7 +66,12 @@ export default function WorkspacePage({ workspace, onBack }) {
 
   const notifySave = () => {
     if (autoSave) {
-      pushToast({ type: "workspace", title: "Auto-saved", message: "Workspace updated", duration: 2000 });
+      pushToast({
+        type: "workspace",
+        title: "Auto-saved",
+        message: "Workspace updated",
+        duration: 2000,
+      });
     }
   };
 
@@ -64,17 +80,17 @@ export default function WorkspacePage({ workspace, onBack }) {
       if (!wsSettings.hiddenFiles && f.hidden) return false;
       return f.name.toLowerCase().includes(search.toLowerCase());
     });
-    list = [...list].sort((a, b) => {
-      if (a.pinned !== b.pinned) return a.pinned ? -1 : 1;
-      const sort = activeSort;
-      if (sort === "name") return a.name.localeCompare(b.name);
-      if (sort === "type") return a.type.localeCompare(b.type);
-      if (sort === "size") return a.size.localeCompare(b.size);
-      if (sort === "modified") return a.modified.localeCompare(b.modified);
-      return 0;
-    });
-    return list;
+    return sortWorkspaceFiles(list, activeSort);
   }, [files, search, activeSort, wsSettings.hiddenFiles]);
+
+  const handleSortChange = (value) => {
+    updateWorkspaceMemory({ lastSort: value });
+  };
+
+  const handleOpenFile = (file) => {
+    setSelectedFile(file);
+    updateWorkspaceMemory({ selectedFileId: file.id, previewOpen: true });
+  };
 
   const handleAction = (id) => {
     setPanel(id === "charts" ? "charts" : null);
@@ -95,6 +111,7 @@ export default function WorkspacePage({ workspace, onBack }) {
       type: ext.toUpperCase(),
       size: "1.2 KB",
       modified: "Just now",
+      createdAt: new Date().toISOString(),
       favorite: false,
       pinned: false,
       locked: false,
@@ -115,6 +132,7 @@ export default function WorkspacePage({ workspace, onBack }) {
       type: "Folder",
       size: "—",
       modified: "Just now",
+      createdAt: new Date().toISOString(),
       favorite: false,
       pinned: false,
       locked: false,
@@ -132,8 +150,13 @@ export default function WorkspacePage({ workspace, onBack }) {
     }
 
     switch (action) {
+      case "Open":
+      case "Details":
+        handleOpenFile(file);
+        break;
       case "Delete":
         fileAction(workspaceKey, file.id, "delete");
+        if (selectedFile?.id === file.id) setSelectedFile(null);
         break;
       case "Rename": {
         const next = window.prompt("Rename to:", file.name);
@@ -171,13 +194,46 @@ export default function WorkspacePage({ workspace, onBack }) {
         ? "workspace-table-relaxed"
         : "";
 
+  const isGrid =
+    viewMode === "grid" ||
+    viewMode === "compact-grid";
+  const isSplit = viewMode === "split" && wsSettings.previewPane;
+  const isDetail = viewMode === "detail";
+  const showPreview =
+    wsSettings.previewPane && (isSplit || selectedFile);
+
+  const fileList = (
+    <div className={`workspace-view-${viewMode} ${tableSpacingClass}`}>
+      {isGrid ? (
+        <WorkspaceGridView
+          files={filtered}
+          iconScale={wsSettings.iconScale}
+          compact={viewMode === "compact-grid" || wsSettings.compactWorkspace}
+          onOpenFile={handleOpenFile}
+          onMenuAction={onMenuAction}
+        />
+      ) : (
+        <FileTable
+          files={filtered}
+          openMenuId={openMenuId}
+          onToggleMenu={(id) => setOpenMenuId((prev) => (prev === id ? null : id))}
+          onMenuAction={onMenuAction}
+          onCloseMenu={() => setOpenMenuId(null)}
+          showHidden={wsSettings.hiddenFiles}
+          detailRows={isDetail}
+          onRowClick={handleOpenFile}
+        />
+      )}
+    </div>
+  );
+
   return (
     <motion.div
       initial={{ opacity: 0, x: 40 }}
       animate={{ opacity: 1, x: 0 }}
       exit={{ opacity: 0, x: -40 }}
-      transition={{ duration: 0.45, ease: [0.22, 1, 0.36, 1] }}
-      className="pb-16"
+      transition={{ duration: "calc(0.45s * var(--motion-transition-speed, 1))", ease: [0.22, 1, 0.36, 1] }}
+      className="workspace-page pb-16"
     >
       <div className="mb-6 flex flex-wrap items-center gap-4">
         <motion.button
@@ -213,16 +269,20 @@ export default function WorkspacePage({ workspace, onBack }) {
           </div>
         </div>
 
-        <div className="flex w-full flex-wrap gap-2 sm:ml-auto sm:w-auto">
+        <div className="flex w-full flex-wrap items-center gap-2 sm:ml-auto sm:w-auto">
+          <span className="flex items-center gap-1 rounded-lg border border-[rgba(0,170,255,0.2)] px-2 py-1 text-[10px] uppercase tracking-wider text-[#6d8fa8]">
+            {viewMode.replace("-", " ")}
+          </span>
           <select
-            value={sortBy}
-            onChange={(e) => setSortBy(e.target.value)}
+            value={activeSort}
+            onChange={(e) => handleSortChange(e.target.value)}
             className="rounded-xl border border-[rgba(0,170,255,0.25)] bg-[rgba(5,10,25,0.8)] px-3 py-2 text-xs text-[#7de3ff]"
           >
             <option value="name">Sort: Name</option>
             <option value="type">Sort: Type</option>
             <option value="size">Sort: Size</option>
             <option value="modified">Sort: Modified</option>
+            <option value="created">Sort: Created</option>
           </select>
           <div className="relative min-w-[200px] flex-1 sm:max-w-xs">
             <HiOutlineMagnifyingGlass className="pointer-events-none absolute left-3 top-1/2 -translate-y-1/2 text-[#5a8aaa]" />
@@ -247,7 +307,7 @@ export default function WorkspacePage({ workspace, onBack }) {
                 key={btn.id}
                 type="button"
                 onClick={() => handleAction(btn.id)}
-                className={`neon-card flex flex-1 flex-col items-center justify-center gap-2 rounded-2xl p-4 lg:min-h-[88px] ${
+                className={`neon-card workspace-action-btn flex flex-1 flex-col items-center justify-center gap-2 rounded-2xl p-4 lg:min-h-[88px] ${
                   active ? "border-[#00cfff] shadow-[0_0_24px_rgba(0,191,255,0.35)]" : ""
                 }`}
                 whileHover={{ y: -4, scale: 1.02 }}
@@ -260,25 +320,24 @@ export default function WorkspacePage({ workspace, onBack }) {
           })}
         </aside>
 
-        <div className={`min-w-0 flex-1 space-y-6 ${wsSettings.previewPane ? "" : "workspace-no-preview"}`}>
-          <div className={tableSpacingClass}>
-          <FileTable
-            files={filtered}
-            openMenuId={openMenuId}
-            onToggleMenu={(id) => setOpenMenuId((prev) => (prev === id ? null : id))}
-            onMenuAction={onMenuAction}
-            onCloseMenu={() => setOpenMenuId(null)}
-            showHidden={wsSettings.hiddenFiles}
-          />
-          </div>
-
-          <AnimatePresence>
-            {panel === "charts" && (
-              <ChartsPanel files={files} onClose={() => setPanel(null)} />
-            )}
-          </AnimatePresence>
+        <div
+          className={`min-w-0 flex-1 ${isSplit ? "grid gap-4 lg:grid-cols-[1fr_minmax(260px,340px)]" : ""}`}
+        >
+          <div className="space-y-6">{fileList}</div>
+          {showPreview && (
+            <WorkspacePreviewPane
+              file={selectedFile}
+              workspaceMeta={{ language, library }}
+            />
+          )}
         </div>
       </div>
+
+      <AnimatePresence>
+        {panel === "charts" && (
+          <ChartsPanel files={files} onClose={() => setPanel(null)} />
+        )}
+      </AnimatePresence>
 
       <Modal
         open={showCreateFile}

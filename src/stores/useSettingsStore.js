@@ -10,10 +10,16 @@ import {
   restoreFromPoint,
   validateImportPayload,
 } from "../engines/backupEngine";
-import { hashPassword } from "../engines/securityEngine";
 import { applyAllSettings } from "../engines/settingsEffectEngine";
-import { calculateWorkspaceStorageGb } from "../engines/storageEngine";
+import { resolveSettingsDraft } from "../engines/settingsDependencyEngine";
+import { resolveSecurityPrivacyDraft } from "../engines/settingsSecurityDependency";
+import { syncSecurityArchitecture } from "../engines/securityArchitecture";
+import { clearAppCache, calculateWorkspaceStorageGb } from "../engines/storageEngine";
 import { debounce } from "../utils/debounce";
+import { useAuthStore } from "./useAuthStore";
+import { useSecuritySessionStore } from "./useSecuritySessionStore";
+import { useSecurityStore } from "./useSecurityStore";
+import { useWorkspaceStore } from "./useWorkspaceStore";
 
 export const defaultSettings = {
   general: {
@@ -31,8 +37,14 @@ export const defaultSettings = {
     smoothScrolling: true,
     hoverIntensity: 100,
     cursorGlowIntensity: 80,
+    commandPalette: true,
+    cinematicMotion: false,
+    accessibilityLargeText: false,
+    accessibilityHighContrast: false,
+    accessibilityReducedFlash: false,
   },
   appearance: {
+    visualPreset: "developer-dark",
     primaryNeon: "#00bfff",
     secondaryNeon: "#7de3ff",
     accentGlow: "#aa3bff",
@@ -55,32 +67,47 @@ export const defaultSettings = {
   security: {
     passwordStrength: "Strong",
     twoFactor: true,
-    biometric: true,
-    fingerprintCount: 2,
+    biometric: false,
+    fingerprintCount: 0,
+    fingerprintEnabled: false,
     faceUnlock: false,
+    passwordEnabled: false,
     sessionTimeout: "30 minutes",
     loginAlerts: true,
     suspiciousActivity: true,
     encryption: "AES-256 Enabled",
-    settingsProtected: true,
+    encryptionEnabled: true,
+    settingsProtected: false,
     settingsPasswordHash: "",
     editingStudioProtected: true,
-    autoLock: "5 minutes",
+    autoLock: true,
     recoveryEmail: "",
     backupCodesEnabled: true,
+    recoveryCodes: [],
+    requireAuthentication: false,
+    allowSkip: false,
+    authChain: ["fingerprint", "password", "recovery"],
   },
   privacy: {
     profileVisibility: "Private",
-    hiddenStatus: false,
-    hiddenMode: false,
+    activityVisibility: "Only me",
+    hiddenOwnerMode: false,
+    stealthMode: false,
+    hiddenEditingControls: false,
+    hiddenAdminTools: false,
+    hiddenTripleDotMenus: false,
+    privateWorkspaceMode: false,
+    secureViewingMode: false,
+    hiddenStorageProtection: false,
+    encryptedMode: true,
     analytics: false,
     tracking: false,
-    dataEncryption: true,
-    privateMode: false,
-    privateWorkspaceMode: false,
-    activityVisibility: "Only me",
     cloudSync: true,
     deviceAuthorization: true,
+    hiddenStatus: false,
+    hiddenMode: false,
+    privateMode: false,
+    dataEncryption: true,
   },
   notifications: {
     email: true,
@@ -103,6 +130,13 @@ export const defaultSettings = {
     tableSpacing: "normal",
     iconScale: 1,
     workspaceAnimations: true,
+    memory: {
+      lastWorkspaceKey: "",
+      lastView: "list",
+      lastSort: "name",
+      previewOpen: true,
+      selectedFileId: null,
+    },
   },
   storage: {
     storageUsedGb: 0,
@@ -131,9 +165,48 @@ const applyDebounced = debounce((settings) => {
   applyAllSettings(settings);
 }, 80);
 
+function migrateSettings(raw) {
+  const base = structuredClone(defaultSettings);
+  if (!raw) return base;
+  return {
+    ...base,
+    ...raw,
+    general: { ...base.general, ...raw.general },
+    appearance: { ...base.appearance, ...raw.appearance },
+    workspace: {
+      ...base.workspace,
+      ...raw.workspace,
+      memory: { ...base.workspace.memory, ...raw.workspace?.memory },
+    },
+    security: { ...base.security, ...raw.security },
+    privacy: { ...base.privacy, ...raw.privacy },
+  };
+}
+
 function syncEffects(settings, immediate = false) {
   if (immediate) applyAllSettings(settings);
   else applyDebounced(settings);
+}
+
+function syncSecurityStoreFromSettings(settings) {
+  syncSecurityArchitecture(settings);
+}
+
+function createDefaultAuthState() {
+  return {
+    user: null,
+    rememberMe: false,
+    securityLogs: [],
+    sessions: [
+      {
+        id: "current",
+        device: "Windows • Chrome",
+        ip: "192.168.1.*",
+        lastActive: new Date().toISOString(),
+        current: true,
+      },
+    ],
+  };
 }
 
 export const useSettingsStore = create(
@@ -145,8 +218,24 @@ export const useSettingsStore = create(
       appearanceFuture: [],
 
       hydrate: () => {
-        const { settings } = get();
-        applyAllSettings(settings);
+        const migrated = migrateSettings(get().settings);
+        set({ settings: migrated });
+        syncSecurityStoreFromSettings(migrated);
+        applyAllSettings(migrated);
+      },
+
+      updateWorkspaceMemory: (patch) => {
+        set((s) => {
+          const base = s.draft ?? s.settings;
+          const workspace = {
+            ...base.workspace,
+            memory: { ...base.workspace.memory, ...patch },
+          };
+          const nextBase = { ...base, workspace };
+          syncEffects(nextBase, true);
+          if (s.draft) return { draft: nextBase };
+          return { settings: nextBase };
+        });
       },
 
       loadDraft: () => {
@@ -174,11 +263,12 @@ export const useSettingsStore = create(
       updateDraft: (section, key, value) =>
         set((s) => {
           if (!s.draft) return s;
-          const next = {
-            ...s.draft,
-            [section]: { ...s.draft[section], [key]: value },
-          };
-          syncEffects(next, true); // Always apply immediately for better responsiveness
+          let next = resolveSettingsDraft(s.draft, section, key, value);
+          if (section === "security" || section === "privacy") {
+            next = resolveSecurityPrivacyDraft(next, section, key, value);
+            syncSecurityArchitecture(next);
+          }
+          syncEffects(next, true);
           return { draft: next };
         }),
 
@@ -186,7 +276,64 @@ export const useSettingsStore = create(
         const { draft } = get();
         if (!draft) return;
         set({ settings: draft, draft: null });
+        syncSecurityStoreFromSettings(draft);
         applyAllSettings(draft);
+      },
+
+      /** Persist security/privacy/account draft immediately (no separate Save click). */
+      persistCriticalDraft: () => {
+        const { draft, settings } = get();
+        const next = draft ?? settings;
+        if (!next) return;
+        const cloned = structuredClone(next);
+        set({ settings: cloned, draft: get().draft ? cloned : null });
+        syncSecurityStoreFromSettings(cloned);
+        applyAllSettings(cloned);
+      },
+
+      /** Atomic security update — stable toggles, instant persist, draft stays in sync. */
+      updateSecuritySetting: (key, value) => {
+        set((s) => {
+          const base = s.draft ?? s.settings;
+          let next = resolveSecurityPrivacyDraft(structuredClone(base), "security", key, value);
+          syncSecurityArchitecture(next);
+          syncEffects(next, true);
+          const cloned = structuredClone(next);
+          return {
+            settings: cloned,
+            draft: s.draft ? cloned : null,
+          };
+        });
+      },
+
+      patchSecuritySettings: (patch) => {
+        set((s) => {
+          let next = structuredClone(s.draft ?? s.settings);
+          for (const [key, value] of Object.entries(patch)) {
+            next = resolveSecurityPrivacyDraft(next, "security", key, value);
+          }
+          syncSecurityArchitecture(next);
+          syncEffects(next, true);
+          const cloned = structuredClone(next);
+          return {
+            settings: cloned,
+            draft: s.draft ? cloned : null,
+          };
+        });
+      },
+
+      updateDraftAndPersist: (section, key, value) => {
+        set((s) => {
+          const base = s.draft ?? s.settings;
+          let next = resolveSettingsDraft(base, section, key, value);
+          if (section === "security" || section === "privacy" || section === "account") {
+            next = resolveSecurityPrivacyDraft(next, section, key, value);
+            syncSecurityArchitecture(next);
+          }
+          syncEffects(next, true);
+          const cloned = structuredClone(next);
+          return { settings: cloned, draft: s.draft ? cloned : null };
+        });
       },
 
       isSectionDirty: (section) => {
@@ -220,24 +367,11 @@ export const useSettingsStore = create(
           appearanceHistory: [],
           appearanceFuture: [],
         });
+        syncSecurityStoreFromSettings(settings);
         applyAllSettings(settings);
       },
 
       restoreDefaults: () => get().resetAll(),
-
-      setSecurityPassword: async (password) => {
-        const hash = password ? await hashPassword(password) : "";
-        set((s) => {
-          const security = {
-            ...s.settings.security,
-            settingsPasswordHash: hash,
-            settingsProtected: !!hash,
-          };
-          const settings = { ...s.settings, security };
-          const draft = s.draft ? { ...s.draft, security } : null;
-          return { settings, draft };
-        });
-      },
 
       recalcStorage: (workspaces) =>
         set((s) => {
@@ -305,6 +439,7 @@ export const useSettingsStore = create(
           if (!check.ok) return { ok: false, error: check.error };
           const merged = mergeImportedSettings(check.data);
           set({ settings: merged, draft: structuredClone(merged) });
+          syncSecurityStoreFromSettings(merged);
           applyAllSettings(merged);
           return { ok: true };
         } catch {
@@ -318,6 +453,27 @@ export const useSettingsStore = create(
           workspaces,
         };
         const point = createRestorePoint("Manual snapshot", payload);
+        const restorePoints = listRestorePoints().length;
+        set((s) => ({
+          settings: {
+            ...s.settings,
+            backup: {
+              ...s.settings.backup,
+              lastBackup: new Date().toLocaleString(),
+              restorePoints,
+            },
+          },
+        }));
+        return point;
+      },
+
+      restoreSnapshot: (id) => {
+        const payload = restoreFromPoint(id);
+        if (!payload?.settings) return payload;
+        const next = structuredClone(payload.settings);
+        set({ settings: next, draft: structuredClone(next) });
+        syncSecurityStoreFromSettings(next);
+        applyAllSettings(next);
         set((s) => ({
           settings: {
             ...s.settings,
@@ -328,17 +484,88 @@ export const useSettingsStore = create(
             },
           },
         }));
-        return point;
+        return payload;
       },
 
-      restoreSnapshot: (id) => restoreFromPoint(id),
+      clearAllBackups: () => {
+        localStorage.removeItem("devcloud-restore-points");
+        set((s) => ({
+          settings: {
+            ...s.settings,
+            backup: {
+              ...s.settings.backup,
+              lastBackup: null,
+              restorePoints: 0,
+            },
+          },
+        }));
+        return true;
+      },
+
+      wipeAllData: () => {
+        const fresh = structuredClone(defaultSettings);
+        localStorage.removeItem("devcloud-settings");
+        localStorage.removeItem("devcloud-security");
+        localStorage.removeItem("devcloud-security-session");
+        localStorage.removeItem("devcloud-workspaces");
+        localStorage.removeItem("devcloud-auth");
+        localStorage.removeItem("devcloud-restore-points");
+        clearAppCache();
+        sessionStorage.removeItem("security_authenticated");
+
+        useSettingsStore.persist?.clearStorage?.();
+        useSecurityStore.persist?.clearStorage?.();
+        useSecuritySessionStore.persist?.clearStorage?.();
+        useWorkspaceStore.persist?.clearStorage?.();
+        useAuthStore.persist?.clearStorage?.();
+
+        useWorkspaceStore.setState({ workspaces: {} });
+        useAuthStore.setState(createDefaultAuthState());
+        useSecuritySessionStore.setState({ unlockedUntil: {}, failedAttempts: 0 });
+        useSecurityStore.setState({
+          passwordEnabled: false,
+          fingerprintEnabled: false,
+          faceLockEnabled: false,
+          passwordHash: "",
+          passwordType: "string",
+          fingerprintData: null,
+          faceData: null,
+          recoveryCodes: [],
+          recoveryEmail: "",
+          sessionTimeout: "30 minutes",
+          autoLock: true,
+          trustedDevices: [],
+          allowSkip: true,
+          requireAuthentication: false,
+          currentAuthStep: 0,
+          authMethods: [],
+          failedAttempts: 0,
+          recentActivity: [],
+        });
+
+        set({ settings: fresh, draft: null, appearanceHistory: [], appearanceFuture: [] });
+        syncSecurityStoreFromSettings(fresh);
+        applyAllSettings(fresh);
+        return { ok: true };
+      },
+
+      deleteAccount: () => {
+        useAuthStore.setState(createDefaultAuthState());
+        useAuthStore.persist?.clearStorage?.();
+        return { ok: true };
+      },
 
       listRestorePoints: () => listRestorePoints(),
     }),
     {
       name: "devcloud-settings",
       onRehydrateStorage: () => (state) => {
-        if (state) applyAllSettings(state.settings);
+        if (state) {
+          const migrated = migrateSettings(state.settings);
+          state.settings = migrated;
+          syncSecurityStoreFromSettings(migrated);
+          applyAllSettings(migrated);
+        }
       },
     }
   )

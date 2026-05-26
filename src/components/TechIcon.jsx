@@ -3,17 +3,20 @@ import {
   getLanguageIconClass,
 } from "../assets/languageIcons";
 
-/** Official Devicon class-based logos for languages & databases */
+/** Fallback text-based logos for languages & databases */
 export function DeviconLogo({ name, type = "language", className = "" }) {
-  const iconClass =
+  const text =
     type === "database"
       ? getDatabaseIconClass(name)
       : getLanguageIconClass(name);
 
   return (
     <span
-      className={`devicon-icon ${iconClass} ${className}`}
+      className={`flex items-center justify-center font-bold text-[#00bfff] ${className}`}
       aria-hidden="true"
-    />
+      style={{ fontSize: 'inherit' }}
+    >
+      {text}
+    </span>
   );
 }

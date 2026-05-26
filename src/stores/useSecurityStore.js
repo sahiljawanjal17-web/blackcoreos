@@ -1,44 +1,35 @@
 import { create } from "zustand";
 import { persist } from "zustand/middleware";
+import {
+  appendSecurityLog,
+  recordFailedAuth,
+  recordSuccessfulAuth,
+} from "../engines/securityArchitecture";
 
 export const useSecurityStore = create(
   persist(
     (set, get) => ({
-      // Authentication methods
       passwordEnabled: false,
       fingerprintEnabled: false,
       faceLockEnabled: false,
-      
-      // Password data
       passwordHash: "",
-      passwordType: "string", // string, numeric, symbol, mixed
-      
-      // Biometric data
+      passwordType: "string",
       fingerprintData: null,
       faceData: null,
-      
-      // Recovery
       recoveryCodes: [],
       recoveryEmail: "",
-      
-      // Session settings
       sessionTimeout: "30 minutes",
       autoLock: true,
       trustedDevices: [],
-      
-      // Authentication flow settings
-      allowSkip: true,
+      allowSkip: false,
       requireAuthentication: false,
-      
-      // Authentication flow state
-      currentAuthStep: 0, // 0: password, 1: face lock, 2: fingerprint
-      authMethods: [], // Array of enabled methods in order
-      
-      // Security analytics
+      currentAuthStep: 0,
+      authMethods: [],
       failedAttempts: 0,
+      lockoutUntil: null,
+      securityEventLog: [],
       recentActivity: [],
-      
-      // Privacy settings
+      encryptionStatus: { label: "Disabled", level: 0 },
       hiddenOwnerMode: false,
       stealthMode: false,
       hiddenEditingControls: false,
@@ -47,94 +38,52 @@ export const useSecurityStore = create(
       privateWorkspaceMode: false,
       secureViewingMode: false,
       hiddenStorageProtection: false,
-      
-      // Enable/disable password
+
       setPasswordEnabled: (enabled) => set({ passwordEnabled: enabled }),
-      
-      // Set password hash
       setPasswordHash: (hash) => set({ passwordHash: hash }),
-      
-      // Set password type
       setPasswordType: (type) => set({ passwordType: type }),
-      
-      // Enable/disable fingerprint
       setFingerprintEnabled: (enabled) => set({ fingerprintEnabled: enabled }),
-      
-      // Set fingerprint data
       setFingerprintData: (data) => set({ fingerprintData: data }),
-      
-      // Enable/disable face lock
       setFaceLockEnabled: (enabled) => set({ faceLockEnabled: enabled }),
-      
-      // Set face data
       setFaceData: (data) => set({ faceData: data }),
-      
-      // Set recovery codes
       setRecoveryCodes: (codes) => set({ recoveryCodes: codes }),
-      
-      // Set recovery email
       setRecoveryEmail: (email) => set({ recoveryEmail: email }),
-      
-      // Set session timeout
       setSessionTimeout: (timeout) => set({ sessionTimeout: timeout }),
-      
-      // Set auto lock
       setAutoLock: (enabled) => set({ autoLock: enabled }),
-      
-      // Set allow skip
       setAllowSkip: (allowed) => set({ allowSkip: allowed }),
-      
-      // Set require authentication
       setRequireAuthentication: (required) => set({ requireAuthentication: required }),
-      
-      // Add trusted device
-      addTrustedDevice: (device) => set((state) => ({
-        trustedDevices: [...state.trustedDevices, device]
-      })),
-      
-      // Remove trusted device
-      removeTrustedDevice: (deviceId) => set((state) => ({
-        trustedDevices: state.trustedDevices.filter(d => d.id !== deviceId)
-      })),
-      
-      // Set authentication methods order
+
+      addTrustedDevice: (device) =>
+        set((state) => ({
+          trustedDevices: [...state.trustedDevices, device],
+        })),
+
+      removeTrustedDevice: (deviceId) => {
+        set((state) => ({
+          trustedDevices: state.trustedDevices.filter((d) => d.id !== deviceId),
+        }));
+        appendSecurityLog({
+          type: "info",
+          method: "device",
+          message: "Trusted device revoked",
+        });
+      },
+
       setAuthMethods: (methods) => set({ authMethods: methods }),
-      
-      // Reset authentication flow
       resetAuthFlow: () => set({ currentAuthStep: 0 }),
-      
-      // Next authentication step
-      nextAuthStep: () => set((state) => ({
-        currentAuthStep: (state.currentAuthStep + 1) % state.authMethods.length
-      })),
-      
-      // Record failed attempt
-      recordFailedAttempt: () => set((state) => ({
-        failedAttempts: state.failedAttempts + 1,
-        recentActivity: [
-          ...state.recentActivity,
-          {
-            type: "failed_attempt",
-            timestamp: Date.now(),
-            method: state.authMethods[state.currentAuthStep]
-          }
-        ].slice(-50)
-      })),
-      
-      // Record successful authentication
-      recordSuccess: () => set((state) => ({
-        failedAttempts: 0,
-        recentActivity: [
-          ...state.recentActivity,
-          {
-            type: "success",
-            timestamp: Date.now(),
-            method: state.authMethods[state.currentAuthStep]
-          }
-        ].slice(-50)
-      })),
-      
-      // Privacy settings
+      nextAuthStep: () =>
+        set((state) => ({
+          currentAuthStep: (state.currentAuthStep + 1) % Math.max(state.authMethods.length, 1),
+        })),
+
+      recordFailedAttempt: () => {
+        recordFailedAuth(get().authMethods[get().currentAuthStep] ?? "password");
+      },
+
+      recordSuccess: () => {
+        recordSuccessfulAuth(get().authMethods[get().currentAuthStep] ?? "password");
+      },
+
       setHiddenOwnerMode: (enabled) => set({ hiddenOwnerMode: enabled }),
       setStealthMode: (enabled) => set({ stealthMode: enabled }),
       setHiddenEditingControls: (enabled) => set({ hiddenEditingControls: enabled }),
@@ -143,27 +92,53 @@ export const useSecurityStore = create(
       setPrivateWorkspaceMode: (enabled) => set({ privateWorkspaceMode: enabled }),
       setSecureViewingMode: (enabled) => set({ secureViewingMode: enabled }),
       setHiddenStorageProtection: (enabled) => set({ hiddenStorageProtection: enabled }),
-      
-      // Get enabled authentication methods
+
       getEnabledMethods: () => {
         const state = get();
-        const methods = [];
-        if (state.passwordEnabled) methods.push("password");
-        if (state.faceLockEnabled) methods.push("faceLock");
-        if (state.fingerprintEnabled) methods.push("fingerprint");
-        return methods;
+        return state.authMethods?.length
+          ? state.authMethods
+          : [
+              state.fingerprintEnabled && "fingerprint",
+              state.faceLockEnabled && "faceLock",
+              state.passwordEnabled && "password",
+            ].filter(Boolean);
       },
-      
-      // Clear all security data
-      clearSecurityData: () => set({
-        passwordHash: "",
-        fingerprintData: null,
-        faceData: null,
-        recoveryCodes: [],
-        failedAttempts: 0,
-        recentActivity: []
-      })
+
+      clearSecurityData: () => {
+        set({
+          passwordHash: "",
+          fingerprintData: null,
+          faceData: null,
+          recoveryCodes: [],
+          failedAttempts: 0,
+          lockoutUntil: null,
+          recentActivity: [],
+          securityEventLog: [],
+        });
+        appendSecurityLog({ type: "info", message: "Security data cleared" });
+      },
     }),
-    { name: "devcloud-security" }
+    {
+      name: "devcloud-security",
+      partialize: (s) => ({
+        passwordEnabled: s.passwordEnabled,
+        fingerprintEnabled: s.fingerprintEnabled,
+        faceLockEnabled: s.faceLockEnabled,
+        passwordHash: s.passwordHash,
+        fingerprintData: s.fingerprintData,
+        faceData: s.faceData,
+        recoveryCodes: s.recoveryCodes,
+        recoveryEmail: s.recoveryEmail,
+        sessionTimeout: s.sessionTimeout,
+        autoLock: s.autoLock,
+        trustedDevices: s.trustedDevices,
+        allowSkip: s.allowSkip,
+        requireAuthentication: s.requireAuthentication,
+        failedAttempts: s.failedAttempts,
+        lockoutUntil: s.lockoutUntil,
+        securityEventLog: s.securityEventLog,
+        recentActivity: s.recentActivity,
+      }),
+    }
   )
 );

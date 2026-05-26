@@ -45,6 +45,8 @@ export default function FileTable({
   onMenuAction,
   onCloseMenu,
   showHidden = false,
+  detailRows = false,
+  onRowClick,
 }) {
   const menuRef = useRef(null);
 
@@ -90,10 +92,13 @@ export default function FileTable({
               return (
                 <motion.tr
                   key={file.id}
-                  className="group border-b border-[rgba(0,170,255,0.08)]"
+                  className={`group cursor-pointer border-b border-[rgba(0,170,255,0.08)] workspace-file-row ${
+                    detailRows ? "workspace-file-row-detail" : ""
+                  }`}
+                  onClick={() => onRowClick?.(file)}
                   whileHover={{ backgroundColor: "rgba(0,191,255,0.06)" }}
                 >
-                  <td className="px-4 py-3">
+                  <td className="workspace-file-cell px-4 py-3">
                     <div className="flex items-center gap-2.5">
                       <Icon
                         className={`shrink-0 text-lg ${
@@ -119,8 +124,11 @@ export default function FileTable({
                     <motion.button
                       type="button"
                       aria-label={`Actions for ${file.name}`}
-                      className="rounded-lg p-1.5 text-[#7de3ff] hover:bg-[rgba(0,191,255,0.12)]"
-                      onClick={() => onToggleMenu(file.id)}
+                      className="file-actions-trigger rounded-lg p-1.5 text-[#7de3ff] hover:bg-[rgba(0,191,255,0.12)]"
+                      onClick={(e) => {
+                        e.stopPropagation();
+                        onToggleMenu(file.id);
+                      }}
                       whileTap={{ scale: 0.9 }}
                     >
                       <HiOutlineEllipsisVertical className="text-lg" />

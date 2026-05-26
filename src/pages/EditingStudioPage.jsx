@@ -3,10 +3,12 @@ import { useState } from "react";
 import { HiOutlineArrowLeft, HiOutlineLockClosed } from "react-icons/hi2";
 import { ColorPicker, SettingInput, SettingRow } from "../settings/SettingsPrimitives";
 import { useEditingStore } from "../stores/useEditingStore";
+import { useSecurityStore } from "../stores/useSecurityStore";
 import { useSettingsStore } from "../stores/useSettingsStore";
 
 export default function EditingStudioPage({ onBack }) {
   const security = useSettingsStore((s) => s.settings.security);
+  const failedAttempts = useSecurityStore((s) => s.failedAttempts);
   const {
     unlocked,
     unlock,
@@ -22,6 +24,24 @@ export default function EditingStudioPage({ onBack }) {
   } = useEditingStore();
   const [password, setPassword] = useState("");
   const [themeJson, setThemeJson] = useState("");
+  const [error, setError] = useState("");
+  const [unlocking, setUnlocking] = useState(false);
+
+  const handleUnlock = async () => {
+    if (!password.trim()) {
+      setError("Enter your master password");
+      return;
+    }
+    setUnlocking(true);
+    setError("");
+    const ok = await unlock(password);
+    setUnlocking(false);
+    if (!ok) {
+      setError("Incorrect password — try again");
+    } else {
+      setPassword("");
+    }
+  };
 
   if (security.editingStudioProtected && !unlocked) {
     return (
@@ -37,24 +57,29 @@ export default function EditingStudioPage({ onBack }) {
           <HiOutlineLockClosed className="mx-auto mb-4 text-5xl text-[#aa3bff]" />
           <h1 className="mb-2 text-xl font-bold text-white">Editing Studio Locked</h1>
           <p className="mb-6 text-sm text-[#8ba4b8]">
-            Enter admin password or use biometric verification
+            Enter your master password to access branding and layout controls
           </p>
           <input
             type="password"
             value={password}
             onChange={(e) => setPassword(e.target.value)}
-            placeholder="Admin password"
-            className="mb-4 w-full rounded-xl border border-[rgba(170,59,255,0.4)] bg-[rgba(5,10,25,0.9)] px-4 py-3 text-sm outline-none"
+            onKeyDown={(e) => e.key === "Enter" && handleUnlock()}
+            placeholder="Master password"
+            className="mb-2 w-full rounded-xl border border-[rgba(170,59,255,0.4)] bg-[rgba(5,10,25,0.9)] px-4 py-3 text-sm outline-none"
           />
+          {error && <p className="mb-3 text-xs text-[#ff3b5c]">{error}</p>}
+          {failedAttempts > 0 && (
+            <p className="mb-3 text-xs text-[#fbbf24]">Failed attempts: {failedAttempts}</p>
+          )}
           <motion.button
             type="button"
-            onClick={() => unlock(password)}
-            className="w-full rounded-xl bg-gradient-to-r from-[#aa3bff] to-[#00bfff] py-3 font-semibold text-[#050816]"
+            onClick={handleUnlock}
+            disabled={unlocking}
+            className="w-full rounded-xl bg-gradient-to-r from-[#aa3bff] to-[#00bfff] py-3 font-semibold text-[#050816] disabled:opacity-60"
             whileTap={{ scale: 0.98 }}
           >
-            Unlock Studio
+            {unlocking ? "Verifying…" : "Unlock Studio"}
           </motion.button>
-          <p className="mt-4 text-xs text-[#5a8aaa]">Demo: any password 4+ chars</p>
         </div>
       </motion.div>
     );
@@ -64,7 +89,8 @@ export default function EditingStudioPage({ onBack }) {
     <motion.div
       initial={{ opacity: 0, y: 12 }}
       animate={{ opacity: 1, y: 0 }}
-      className="pb-16"
+      className="pb-16 editing-control"
+      data-editing-control
     >
       <div className="mb-6 flex flex-wrap items-center gap-4">
         <button type="button" onClick={onBack} className="text-sm text-[#7de3ff]">

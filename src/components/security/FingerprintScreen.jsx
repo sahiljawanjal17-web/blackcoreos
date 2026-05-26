@@ -1,11 +1,20 @@
-import { motion, AnimatePresence } from "framer-motion";
+import { AnimatePresence, motion } from "framer-motion";
 import { useState, useEffect } from "react";
-import { HiFingerPrint, HiArrowRight, HiXMark } from "react-icons/hi2";
+import { HiFingerPrint } from "react-icons/hi2";
 
 export default function FingerprintScreen({ onSkip, onSuccess, onCancel, mode = "scan" }) {
   const [scanProgress, setScanProgress] = useState(0);
   const [scanStatus, setScanStatus] = useState("initializing"); // initializing, scanning, detected, verified, failed
   const [isScanning, setIsScanning] = useState(false);
+  const [particles] = useState(() =>
+    Array.from({ length: 15 }, (_, i) => ({
+      id: i,
+      left: `${((i * 13) % 100) + 1}%`,
+      top: `${((i * 19) % 100) + 1}%`,
+      duration: 4 + ((i % 3) + 1),
+      delay: (i % 3) * 1,
+    }))
+  );
 
   useEffect(() => {
     // Simulate fingerprint scanning process
@@ -105,14 +114,14 @@ export default function FingerprintScreen({ onSkip, onSuccess, onCancel, mode = 
 
       {/* Particle effects */}
       <div className="absolute inset-0 pointer-events-none overflow-hidden">
-        {[...Array(15)].map((_, i) => (
+        {particles.map((particle) => (
           <motion.div
-            key={i}
+            key={particle.id}
             className="absolute w-1 h-1 rounded-full"
             style={{
               background: statusColor,
-              left: `${Math.random() * 100}%`,
-              top: `${Math.random() * 100}%`
+              left: particle.left,
+              top: particle.top
             }}
             animate={{
               opacity: [0, 1, 0],
@@ -120,9 +129,9 @@ export default function FingerprintScreen({ onSkip, onSuccess, onCancel, mode = 
               y: [0, -80, -160]
             }}
             transition={{
-              duration: 4 + Math.random() * 2,
+              duration: particle.duration,
               repeat: Infinity,
-              delay: Math.random() * 3,
+              delay: particle.delay,
               ease: "easeInOut"
             }}
           />
