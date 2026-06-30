@@ -1,12 +1,18 @@
+// App.js (पूरा कोड, SettingsPage का import "settings_pro" से किया गया है)
+
 import { AnimatePresence, motion } from "framer-motion";
 import { useCallback, useEffect, useState } from "react";
+import { HashRouter, Route, Routes } from "react-router-dom";
 
 import AccountPage from "./pages/AccountPage";
+import Accounts2 from "./accounts2";
 import EditingStudioPage from "./pages/EditingStudioPage";
 import PageThree from "./pages/PageThree";
 import PageTwo from "./pages/PageTwo";
 import SecurityCenterPage from "./pages/SecurityCenterPage";
-import SettingsPage from "./pages/SettingsPage";
+
+// ✅ SettingsPage को सही फ़ोल्डर "setting_pro" से लाएँ
+import SettingsPage from "./setting_pro/SettingsPage";
 
 import AuthenticationFlow from "./components/security/AuthenticationFlow";
 import FrontPage from "./components/FrontPage";
@@ -41,7 +47,7 @@ import {
   setSettingsHash,
 } from "./utils/settingsRoute";
 
-export default function App() {
+function DashboardApp() {
   const {
     view,
     activeNav,
@@ -56,11 +62,11 @@ export default function App() {
     setSettingsSection,
   } = useAppStore();
   // Page switching state
-  const [currentPage, setCurrentPage] = useState("one"); // "one", "two", or "three"
+  const [currentPage, setCurrentPage] = useState("one");
 
   // Authentication state
   const [requireAuth, setRequireAuth] = useState(false);
-  const [authMode, setAuthMode] = useState("authenticate"); // "authenticate", "setup", "confirm"
+  const [authMode, setAuthMode] = useState("authenticate");
 
   // Handler to switch to Page Two
   const goToPageTwo = useCallback(() => {
@@ -100,8 +106,6 @@ export default function App() {
     setRequireAuth(true);
   }, []);
 
-  // Hash-driven navigation for reliable sidebar <-> content synchronization.
-  // (settings hash is handled separately by utils/settingsRoute.js)
   const viewFromHash = (hash) => {
     const h = (hash ?? window.location.hash ?? "").replace(/^#/, "");
     const match = h.match(/^\/(front|workspace|settings|editing-studio|security|account)$/);
@@ -120,7 +124,6 @@ export default function App() {
     return map[v] ?? "programming";
   };
 
-  // Handler to switch pages based on view
   const handleViewChange = useCallback(
     (nextView) => {
       if (nextView === "account") {
@@ -150,7 +153,6 @@ export default function App() {
   useSettingsEffects();
   useAccountTheme();
 
-  // Recovery: clear persisted lock flags from prior auth-gate builds (prevents black screen).
   useEffect(() => {
     useSecuritySessionStore.setState({ globallyLocked: false });
   }, []);
@@ -173,7 +175,6 @@ export default function App() {
   useEffect(() => {
     useSettingsStore.getState().hydrate();
 
-    // settings section deep link remains supported
     const hashSection = parseSettingsHash();
     if (hashSection) {
       setSettingsSection(hashSection);
@@ -181,13 +182,11 @@ export default function App() {
       setActiveNav("settings");
     }
 
-    // view deep link
     const initialView = viewFromHash(window.location.hash);
     if (initialView) {
       setView(initialView);
       setActiveNav(activeNavFromView(initialView));
     } else if (!hashSection) {
-      // default behavior
       setView("front");
       setActiveNav("programming");
     }
@@ -303,8 +302,6 @@ export default function App() {
         return;
       }
 
-      // Fallback mapping to guarantee correct view switching even if `item.view`
-      // is missing/undefined at runtime.
       const viewById = {
         programming: "front",
         databases: "front",
@@ -317,15 +314,9 @@ export default function App() {
       };
 
       const nextView = item?.view ?? viewById[item?.id];
-
-      // Update view state immediately to trigger re-render
       setView(nextView);
       setActiveNav(item.id);
-
-      // Update URL hash
       setAppHashView(nextView);
-
-      // Switch to appropriate page based on view
       handleViewChange(nextView);
 
       if (nextView === "front") {
@@ -340,7 +331,6 @@ export default function App() {
         }
       } else if (nextView === "workspace") {
         if (!workspace) {
-          // No workspace selected: keep the established behavior
           setView("front");
           setAppHashView("front");
         }
@@ -371,6 +361,7 @@ export default function App() {
     ]
   );
 
+  // Settings से वापस आने का हैंडलर
   const goBack = () => {
     clearSettingsHash();
     setView("front");
@@ -383,20 +374,9 @@ export default function App() {
     <SettingsProvider>
       <ThemeProvider>
         <LanguageProvider>
-          {/* App-wide auth gate disabled for stability — settings use section-level protection */}
-          <AnimatePresence>
-            {false && requireAuth && (
-              <AuthenticationFlow
-                mode={authMode}
-                onComplete={handleAuthComplete}
-                onCancel={handleAuthCancel}
-              />
-            )}
-          </AnimatePresence>
-
           {booted && (
             <div
-              className={`app-root relative min-h-screen overflow-x-hidden text-[#e8f4ff] app-booted`}
+              className="app-root relative min-h-screen overflow-x-hidden text-[#e8f4ff] app-booted"
               style={{ background: "var(--dashboard-bg, #050816)" }}
             >
               <div className="pointer-events-none fixed inset-0 z-0" aria-hidden>
@@ -415,7 +395,6 @@ export default function App() {
                 />
               )}
 
-              {/* Control Center button to navigate to Page Two */}
               {currentPage === "one" && (
                 <div className="absolute right-4 top-4 z-50">
                   <motion.button
@@ -451,16 +430,59 @@ export default function App() {
                   <div className="mx-auto max-w-[1400px] px-4 py-6 md:px-8 lg:px-10">
                     <TopBar onGlobalNavigate={handleGlobalSearch} />
                     <AnimatePresence mode="wait" initial={false}>
-                    {view === "workspace" ? (
-                      workspace ? (
-                        <WorkspacePage
-                          key={`view-workspace-${workspace.language}-${workspace.library}`}
-                          workspace={workspace}
-                          onBack={closeWorkspace}
-                        />
+                      {view === "workspace" ? (
+                        workspace ? (
+                          <WorkspacePage
+                            key={`view-workspace-${workspace.language}-${workspace.library}`}
+                            workspace={workspace}
+                            onBack={closeWorkspace}
+                          />
+                        ) : (
+                          <motion.div
+                            key="view-workspace-empty"
+                            initial={{ opacity: 0, y: 10 }}
+                            animate={{ opacity: 1, y: 0 }}
+                            exit={{ opacity: 0, y: -10 }}
+                            transition={{ duration: 0.25 }}
+                            className="pb-16"
+                          >
+                            <div className="glass-panel rounded-2xl p-10 text-center">
+                              <div className="mx-auto mb-4 h-14 w-14 rounded-2xl border border-[rgba(0,191,255,0.35)] bg-[rgba(0,191,255,0.06)] shadow-[0_0 28px_rgba(0,191,255,0.18)]" />
+                              <h2 className="text-2xl font-bold text-white">Workspace</h2>
+                              <p className="mt-2 text-sm text-[#8ba4b8]">
+                                Workspace tools are not configured yet.
+                              </p>
+                              <p className="mt-3 text-xs text-[#6d8fa8]">
+                                Select a library or database to load your workspace modules.
+                              </p>
+                            </div>
+                          </motion.div>
+                        )
+                      ) : view === "settings" ? (
+                        // ✅ हमारा नया SettingsPage – settings_pro फ़ोल्डर से
+                        <SettingsPage key="view-settings" onBack={goBack} />
+                      ) : view === "account" ? (
+                        <AccountPage key="view-account" onBack={goBack} />
+                      ) : view === "editing-studio" ? (
+                        <EditingStudioPage key="view-editing-studio" onBack={goBack} />
+                      ) : view === "security" ? (
+                        <SecurityCenterPage key="view-security" onBack={goBack} />
+                      ) : view === "front" ? (
+                        <motion.div
+                          key="view-front"
+                          initial={{ opacity: 0 }}
+                          animate={{ opacity: 1 }}
+                          exit={{ opacity: 0, x: -24 }}
+                          transition={{ duration: 0.35 }}
+                        >
+                          <FrontPage
+                            onLibraryClick={openLibraryWorkspace}
+                            onDatabaseClick={(db) => openLibraryWorkspace(db, "")}
+                          />
+                        </motion.div>
                       ) : (
                         <motion.div
-                          key="view-workspace-empty"
+                          key="view-unknown"
                           initial={{ opacity: 0, y: 10 }}
                           animate={{ opacity: 1, y: 0 }}
                           exit={{ opacity: 0, y: -10 }}
@@ -468,57 +490,15 @@ export default function App() {
                           className="pb-16"
                         >
                           <div className="glass-panel rounded-2xl p-10 text-center">
-                            <div className="mx-auto mb-4 h-14 w-14 rounded-2xl border border-[rgba(0,191,255,0.35)] bg-[rgba(0,191,255,0.06)] shadow-[0_0 28px_rgba(0,191,255,0.18)]" />
-                            <h2 className="text-2xl font-bold text-white">Workspace</h2>
+                            <h2 className="text-2xl font-bold text-white">Module Unavailable</h2>
                             <p className="mt-2 text-sm text-[#8ba4b8]">
-                              Workspace tools are not configured yet.
-                            </p>
-                            <p className="mt-3 text-xs text-[#6d8fa8]">
-                              Select a library or database to load your workspace modules.
+                              This section can't be loaded right now.
                             </p>
                           </div>
                         </motion.div>
-                      )
-                    ) : view === "settings" ? (
-                      <SettingsPage key="view-settings" onBack={goBack} />
-                    ) : view === "account" ? (
-                      <AccountPage key="view-account" onBack={goBack} />
-                    ) : view === "editing-studio" ? (
-                      <EditingStudioPage key="view-editing-studio" onBack={goBack} />
-                    ) : view === "security" ? (
-                      <SecurityCenterPage key="view-security" onBack={goBack} />
-                    ) : view === "front" ? (
-                      <motion.div
-                        key="view-front"
-                        initial={{ opacity: 0 }}
-                        animate={{ opacity: 1 }}
-                        exit={{ opacity: 0, x: -24 }}
-                        transition={{ duration: 0.35 }}
-                      >
-                        <FrontPage
-                          onLibraryClick={openLibraryWorkspace}
-                          onDatabaseClick={(db) => openLibraryWorkspace(db, "")}
-                        />
-                      </motion.div>
-                    ) : (
-                      <motion.div
-                        key="view-unknown"
-                        initial={{ opacity: 0, y: 10 }}
-                        animate={{ opacity: 1, y: 0 }}
-                        exit={{ opacity: 0, y: -10 }}
-                        transition={{ duration: 0.25 }}
-                        className="pb-16"
-                      >
-                        <div className="glass-panel rounded-2xl p-10 text-center">
-                          <h2 className="text-2xl font-bold text-white">Module Unavailable</h2>
-                          <p className="mt-2 text-sm text-[#8ba4b8]">
-                            This section can't be loaded right now.
-                          </p>
-                        </div>
-                      </motion.div>
-                    )}
-                  </AnimatePresence>
-                </div>
+                      )}
+                    </AnimatePresence>
+                  </div>
                 )}
               </main>
 
@@ -534,3 +514,13 @@ export default function App() {
   );
 }
 
+export default function App() {
+  return (
+    <HashRouter>
+      <Routes>
+        <Route path="/accounts-real" element={<Accounts2 />} />
+        <Route path="/*" element={<DashboardApp />} />
+      </Routes>
+    </HashRouter>
+  );
+}

@@ -12,6 +12,7 @@ import {
   HiOutlineUser,
   HiOutlineXMark,
 } from "react-icons/hi2";
+import { useLocation, useNavigate } from "react-router-dom";
 import { sidebarNav } from "../data/content";
 
 const navIcons = {
@@ -34,6 +35,9 @@ export default function Sidebar({
   floating = false,
 }) {
   const compact = !open && floating;
+  const navigate = useNavigate();
+  const location = useLocation();
+  const accountsActive = location.pathname === "/accounts-real";
 
   return (
     <>
@@ -123,6 +127,34 @@ export default function Sidebar({
                   </motion.button>
                 );
               })}
+
+              <motion.button
+                key="accounts-real"
+                type="button"
+                onClick={() => {
+                  navigate("/accounts-real");
+                  if (floating) onClose?.();
+                }}
+                className={`group relative flex w-full items-center gap-3 rounded-xl px-3 py-3 text-left text-sm font-medium ${
+                  accountsActive ? "text-[#7de3ff]" : "text-[#8ba4b8] hover:text-[#c8ecff]"
+                }`}
+                whileHover={{ x: 4 }}
+                whileTap={{ scale: 0.98 }}
+              >
+                {accountsActive && (
+                  <motion.span
+                    layoutId="sidebar-active"
+                    className="absolute inset-0 rounded-xl border border-[rgba(0,191,255,0.35)] bg-[rgba(0,191,255,0.1)] shadow-[0_0_20px_rgba(0,191,255,0.2)]"
+                  />
+                )}
+                {accountsActive && (
+                  <span className="absolute left-0 top-1/2 h-8 w-1 -translate-y-1/2 rounded-r-full bg-[#00bfff] shadow-[0_0_12px_#00bfff]" />
+                )}
+                <HiOutlineUser
+                  className={`relative z-10 text-lg ${accountsActive ? "text-[#00bfff]" : "text-[#5a8aaa]"}`}
+                />
+                <span className="relative z-10">Accounts</span>
+              </motion.button>
             </nav>
 
             <div className="border-t border-[rgba(0,170,255,0.12)] p-3">
